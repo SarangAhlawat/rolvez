@@ -1,0 +1,20 @@
+# Python & Tooling
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.db
+*.sqlite*
+
+# Environment Secrets
+.env
+
+# Unified Personal Space (resume, profile, preferences, companies, prompts,
+# credentials, logs, runtime data, sheet layout, personal notes, private extensions)
+user_data/
+
+# Prevent accidentally committing excluded browser automation into src/
+src/job_agent/tools/browser_tool.py
