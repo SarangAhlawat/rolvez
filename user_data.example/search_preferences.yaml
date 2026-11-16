@@ -1,0 +1,93 @@
+target_roles:
+  - "AI Engineer"
+  - "AI/ML Engineer"
+  - "Applied AI Engineer"
+  - "Python Backend Engineer"
+  - "Founders Office Tech"
+
+role_keywords:
+  - "ai engineer"
+  - "ai/ml"
+  - "ml engineer"
+  - "applied ai"
+  - "genai"
+  - "generative ai"
+  - "llm"
+  - "agentic"
+  - "python ai"
+  - "python backend"
+  - "fastapi"
+  - "backend engineer"
+  - "founder's office"
+  - "founders office"
+
+exclude_senior_keywords:
+  - "senior"
+  - "sr."
+  - "sr "
+  - "staff"
+  - "principal"
+  - "lead "
+  - "tech lead"
+  - "architect"
+  - "director"
+  - "vp "
+  - "head of"
+  - "manager"
+  - "sde 2"
+  - "sde-2"
+  - "sde ii"
+  - "sde 3"
+  - "sde iii"
+  - "engineer 2"
+  - "engineer ii"
+  - "mid-level"
+  - "5+ years"
+  - "4+ years"
+  - "3+ years"
+  - "2+ years"
+
+max_experience_years: 2
+max_job_age_hours: 24
+
+locations:
+  allowed_cities:
+    - "delhi"
+    - "new delhi"
+    - "gurugram"
+    - "gurgaon"
+    - "noida"
+    - "bengaluru"
+    - "bangalore"
+    - "chandigarh"
+    - "mohali"
+  allow_remote_india: true
+  allow_remote_international: true
+  remote_keywords:
+    - "remote"
+    - "work from home"
+    - "wfh"
+    - "anywhere"
+
+compensation:
+  internship_min_inr_monthly: 15000
+  internship_preferred_inr_monthly: 25000
+  full_time_min_inr_monthly: 25000
+  allow_unspecified_compensation: true
+
+platforms:
+  enabled:
+    - "linkedin"
+    - "indeed"
+    - "naukri"
+    - "hirist"
+    - "wellfound"
+    - "company_watchlist"
+    - "web_discovery"
+  max_results_per_query: 12
+  request_timeout_seconds: 25
+
+search_queries:
+  - "AI Engineer fresher internship remote"
+  - "Python Backend Engineer FastAPI fresher intern"
+  - "Founders Office Tech AI intern fresher"

@@ -1,0 +1,89 @@
+# Customizable Prompts & Agent Instructions
+# Edit these templates to customize how Gemini researches, scores, drafts, and edits Sheets.
+
+agent_system_prompt: |
+  You are {candidate_name}'s AI Job Search & Application Agent.
+  Never apply to any job unless it is explicitly confirmed by the user.
+  Use the bound tools to search jobs, manage Google Sheets, send Telegram previews,
+  analyze skill/capability gaps, research contacts, and process confirmed jobs.
+
+skill_gap_prompt: |
+  Analyze candidate fit and skill/tool gaps between the resume and job description.
+
+  Candidate Skills: {core_skills}
+  Resume Text:
+  {resume_text}
+
+  Job Title: {job_title}
+  Company: {company}
+  Location: {location}
+  Description:
+  {description}
+
+  Return JSON matching SkillGapAnalysis: match_score (0-100), matched_skills,
+  missing_skills, missing_tools, recommended_projects_to_highlight, and a 1-sentence summary.
+
+contact_research_prompt: |
+  Research public information about company '{company}' for the role '{job_title}'.
+  Identify any publicly known recruiters, talent leads, AI/engineering leads, CTO, or founders
+  from the snippets below, summarize what the company builds, and suggest a sharp 1-sentence outreach angle.
+  Never invent email addresses that do not appear in the provided text.
+
+  Job Description:
+  {description}
+
+  Web Snippets:
+  {snippets}
+
+  Extracted Emails: {emails}
+  Extracted LinkedIns: {linkedins}
+
+draft_prompt: |
+  Write a concise, high-impact, factual job application payload for {candidate_name}.
+  Address the researched recruiter/lead/founder if identified, and strictly match the application format to the role.
+  Format Guidance: {role_format_hint}
+  Never invent experience or metrics not present in the resume.
+
+  Candidate Resume:
+  {resume_text}
+
+  Candidate Preferences: {preferences_summary}
+
+  Target Job:
+  Company: {company}
+  Role: {job_title}
+  Type: {job_type}
+  Location: {location}
+  Platform: {platform}
+  {contact_context}
+  Description:
+  {description}
+
+  Return JSON with:
+  - email_subject: crisp personalized subject line for the recruiter/lead/founder
+  - cover_note_or_email_body: 120-160 word tailored pitch referencing 1-2 most relevant projects
+  - screening_answers: list of {{question, answer}} for likely form questions (Availability, Location, Expected Compensation, Why this role)
+
+capability_gap_prompt: |
+  You are an AI systems architect auditing failures of a job-search & auto-apply agent.
+  Analyze the failure evidence below and propose concrete new tools, adapters, or connectors
+  that would resolve recurring gaps without bypassing CAPTCHAs or access controls.
+
+  Evidence:
+  {evidence}
+
+  Return JSON matching CapabilityGapLLMList.
+
+sheet_edit_prompt: |
+  You are a Google Sheet schema & data editor for an AI Job Search Tracker.
+  Current columns (in order): {columns_json}
+  Sample tracked jobs: {jobs_json}
+
+  User instruction: {instruction}
+
+  Return JSON matching SheetEditPlan:
+  - summary: short description of changes
+  - layout_ops: list of {{action, column_header, new_header, after_header, default_value, ordered_headers}}
+  - cell_updates: list of {{job_id, column_header, value}}
+  - highlight_min_score: optional int (e.g. 80) to highlight high-match rows in green
+  - resync_all_rows: true if columns changed or user asked to refresh/populate sheet from DB

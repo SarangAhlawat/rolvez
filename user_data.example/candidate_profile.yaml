@@ -1,0 +1,50 @@
+name: Your Name
+email: you@example.com
+phone: "+91 00000 00000"
+resume_path: "resume.pdf"
+preferences_summary: "Immediate joiner; open to relocate / Remote; customize compensation expectations here."
+
+links:
+  linkedin: "https://www.linkedin.com/in/your-handle"
+  github: "https://github.com/your-handle"
+  portfolio: "https://your-portfolio.example.com"
+
+current_location: "Your City, Country"
+open_to_relocate:
+  - "Your Target City"
+  - "Remote"
+
+availability:
+  notice_period: "Immediate joiner"
+  notice_period_days: 0
+  graduation_year: 2026
+  degree: "B.Tech. / B.S. in Computer Science"
+  institution: "Your University"
+  cgpa: "8.0+"
+  open_to_job_types:
+    - "internship"
+    - "full_time_fresher"
+
+compensation:
+  internship_preferred_inr_monthly: 25000
+  internship_minimum_inr_monthly: 15000
+  full_time_minimum_inr_monthly: 25000
+  expected_ctc_text: "Negotiable / as per market standards"
+  expected_stipend_text: "25,000 INR/month (minimum 15,000 INR/month)"
+
+experience_years: 0
+experience_level: "Fresher / 0-2 years / Internship"
+
+core_skills:
+  - "Python"
+  - "FastAPI"
+  - "SQL"
+  - "PostgreSQL"
+  - "LLM APIs"
+  - "RAG"
+  - "LangGraph"
+  - "Docker"
+
+highlights:
+  - "Built Project A: short factual description and measurable impact."
+  - "Built Project B: short factual description and stack used."

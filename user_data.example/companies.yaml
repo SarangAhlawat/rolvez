@@ -1,0 +1,12 @@
+# Configurable watchlist of target company career boards.
+# Supported types: greenhouse, lever, ashby, generic_html
+
+companies:
+  - name: "Example AI Company"
+    type: "ashby"
+    url: "https://jobs.ashbyhq.com/example"
+    enabled: false
+  - name: "Example Greenhouse Board"
+    type: "greenhouse"
+    url: "https://boards.greenhouse.io/example"
+    enabled: false
