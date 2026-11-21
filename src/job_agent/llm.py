@@ -96,9 +96,14 @@ class GeminiClient:
                 operation_name=f"gemini.generate_text({model})",
                 rate_limiter=self.rate_limiter,
                 estimated_tokens=est,
+                budget_check=lambda: self._is_budget_exhausted("gemini"),
             )
+            if self.quota_monitor:
+                await self.quota_monitor.record_call("gemini")
             return (resp.text or "").strip()
         except Exception as exc:
+            if self.quota_monitor:
+                await self.quota_monitor.record_call("gemini", error=exc)
             raise
 
     async def generate_structured(
@@ -128,10 +133,15 @@ class GeminiClient:
                 operation_name=f"gemini.generate_structured({schema.__name__})",
                 rate_limiter=self.rate_limiter,
                 estimated_tokens=est,
+                budget_check=lambda: self._is_budget_exhausted("gemini"),
             )
+            if self.quota_monitor:
+                await self.quota_monitor.record_call("gemini")
             raw = (resp.text or "{}").strip()
             return schema.model_validate(json.loads(raw))
         except Exception as exc:
+            if self.quota_monitor:
+                await self.quota_monitor.record_call("gemini", error=exc)
             raise
 
     async def search_web_grounded(self, query: str) -> tuple[str, list[dict[str, str]]]:
@@ -155,8 +165,12 @@ class GeminiClient:
                 estimated_tokens=est,
                 budget_check=lambda: self._is_budget_exhausted("gemini_search"),
             )
+            if self.quota_monitor:
+                await self.quota_monitor.record_call("gemini")
                 await self.quota_monitor.record_call("gemini_search")
         except Exception as exc:
+            if self.quota_monitor:
+                await self.quota_monitor.record_call("gemini", error=exc)
             raise
         urls: list[dict[str, str]] = []
         try:

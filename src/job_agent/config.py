@@ -103,6 +103,15 @@ class Settings(BaseSettings):
             p = PROJECT_ROOT / p
         return p
 
+    def _resolve_user_subpath(self, raw: str, legacy_prefix: str) -> Path:
+        """Resolve relative legacy paths (e.g. ./logs/..., ./credentials/...) inside `USER_DATA_DIR`."""
+        rel = Path(raw)
+        if not rel.is_absolute() and rel.parts and rel.parts[0] == legacy_prefix:
+            root_candidate = PROJECT_ROOT / rel
+            if not root_candidate.exists():
+                return self.user_data_path / rel
+        return self._resolve_path(raw)
+
     @property
     def user_data_path(self) -> Path:
         p = self._resolve_path(self.user_data_dir)
@@ -110,7 +119,7 @@ class Settings(BaseSettings):
 
     @property
     def service_account_path(self) -> Path:
-        p = self._resolve_path(self.google_service_account_file)
+        p = self._resolve_user_subpath(self.google_service_account_file, "credentials")
         if not p.exists():
             alt = self.user_data_path / "credentials" / p.name
             if alt.exists():
@@ -119,7 +128,7 @@ class Settings(BaseSettings):
 
     @property
     def gmail_oauth_credentials_path(self) -> Path:
-        p = self._resolve_path(self.gmail_oauth_credentials_file)
+        p = self._resolve_user_subpath(self.gmail_oauth_credentials_file, "credentials")
         if not p.exists():
             alt = self.user_data_path / "credentials" / p.name
             if alt.exists():
@@ -128,7 +137,7 @@ class Settings(BaseSettings):
 
     @property
     def gmail_token_path(self) -> Path:
-        p = self._resolve_path(self.gmail_token_file)
+        p = self._resolve_user_subpath(self.gmail_token_file, "credentials")
         if not p.exists():
             alt = self.user_data_path / "credentials" / p.name
             if alt.exists():
@@ -137,7 +146,7 @@ class Settings(BaseSettings):
 
     @property
     def log_file_path(self) -> Path:
-        p = self._resolve_path(self.log_file)
+        p = self._resolve_user_subpath(self.log_file, "logs")
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
 

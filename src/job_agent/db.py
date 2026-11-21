@@ -80,6 +80,20 @@ class CapabilityGapORM(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class ApiUsageDailyORM(Base):
+    __tablename__ = "api_usage_daily"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    usage_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    calls_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rate_limit_hits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    alert_acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class JobDatabase:
     """Async SQLAlchemy repository for PostgreSQL (and SQLite test URLs)."""
 
@@ -291,3 +305,236 @@ class JobDatabase:
                 for r in res.scalars().all()
             ]
 
+    async def record_api_usage(
+        self,
+        provider: str,
+        usage_date: date,
+        calls_delta: int = 1,
+        rate_limit_delta: int = 0,
+        last_error: str = "",
+    ) -> dict[str, Any]:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(
+                ApiUsageDailyORM.provider == provider,
+                ApiUsageDailyORM.usage_date == usage_date,
+            )
+            res = await session.execute(stmt)
+            row = res.scalar_one_or_none()
+            now = utc_now()
+            if row is None:
+                row = ApiUsageDailyORM(
+                    provider=provider,
+                    usage_date=usage_date,
+                    calls_count=calls_delta,
+                    rate_limit_hits=rate_limit_delta,
+                    last_error=last_error,
+                    alert_acknowledged=False,
+                    updated_at=now,
+                )
+                session.add(row)
+            else:
+                row.calls_count += calls_delta
+                row.rate_limit_hits += rate_limit_delta
+                if last_error:
+                    row.last_error = last_error
+                if rate_limit_delta > 0:
+                    row.alert_acknowledged = False
+                row.updated_at = now
+            await session.commit()
+            return {
+                "provider": row.provider,
+                "usage_date": row.usage_date.isoformat(),
+                "calls_count": row.calls_count,
+                "rate_limit_hits": row.rate_limit_hits,
+                "last_error": row.last_error,
+                "last_reminded_at": row.last_reminded_at,
+                "alert_acknowledged": row.alert_acknowledged,
+            }
+
+    async def mark_quota_reminded(self, provider: str, usage_date: date) -> None:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(
+                ApiUsageDailyORM.provider == provider,
+                ApiUsageDailyORM.usage_date == usage_date,
+            )
+            res = await session.execute(stmt)
+            row = res.scalar_one_or_none()
+            if row:
+                row.last_reminded_at = utc_now()
+                await session.commit()
+
+    async def acknowledge_quota_alerts(self, usage_date: date) -> None:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(ApiUsageDailyORM.usage_date == usage_date)
+            res = await session.execute(stmt)
+            for row in res.scalars().all():
+                row.alert_acknowledged = True
+            await session.commit()
+
+    async def get_daily_api_usage(self, usage_date: date) -> list[dict[str, Any]]:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(ApiUsageDailyORM.usage_date == usage_date)
+            res = await session.execute(stmt)
+            return [
+                {
+                    "provider": r.provider,
+                    "usage_date": r.usage_date.isoformat(),
+                    "calls_count": r.calls_count,
+                    "rate_limit_hits": r.rate_limit_hits,
+                    "last_error": r.last_error,
+                    "last_reminded_at": r.last_reminded_at.isoformat() if r.last_reminded_at else None,
+                    "alert_acknowledged": r.alert_acknowledged,
+                }
+                for r in res.scalars().all()
+            ]
+
+    async def upsert_capability_gap(self, spec: CapabilityGapSpec) -> None:
+        async with self.session_factory() as session:
+            if self.engine.dialect.name == "postgresql":
+                stmt = pg_insert(CapabilityGapORM).values(
+                    gap_id=spec.gap_id,
+                    source_platform=spec.source_platform,
+                    failure_reason=spec.failure_reason,
+                    proposed_tool_name=spec.proposed_tool_name,
+                    proposed_capability=spec.proposed_capability,
+                    implementation_outline=spec.implementation_outline,
+                    priority=spec.priority,
+                    occurrences=spec.occurrences,
+                    created_at=spec.created_at,
+                )
+                stmt = stmt.on_conflict_do_update(
+                    index_elements=[CapabilityGapORM.gap_id],
+                    set_={
+                        "occurrences": CapabilityGapORM.occurrences + 1,
+                        "failure_reason": spec.failure_reason,
+                        "implementation_outline": spec.implementation_outline,
+                        "priority": spec.priority,
+                    },
+                )
+                await session.execute(stmt)
+            else:
+                existing = await session.get(CapabilityGapORM, spec.gap_id)
+                if existing is None:
+                    session.add(
+                        CapabilityGapORM(
+                            gap_id=spec.gap_id,
+                            source_platform=spec.source_platform,
+                            failure_reason=spec.failure_reason,
+                            proposed_tool_name=spec.proposed_tool_name,
+                            proposed_capability=spec.proposed_capability,
+                            implementation_outline=spec.implementation_outline,
+                            priority=spec.priority,
+                            occurrences=spec.occurrences,
+                            created_at=spec.created_at,
+                        )
+                    )
+                else:
+                    existing.occurrences += 1
+                    existing.failure_reason = spec.failure_reason
+                    existing.implementation_outline = spec.implementation_outline
+                    existing.priority = spec.priority
+            await session.commit()
+
+    async def list_capability_gaps(self) -> list[CapabilityGapSpec]:
+        async with self.session_factory() as session:
+            stmt = select(CapabilityGapORM).order_by(
+                CapabilityGapORM.occurrences.desc(), CapabilityGapORM.created_at.desc()
+            )
+            res = await session.execute(stmt)
+            return [
+                CapabilityGapSpec(
+                    gap_id=r.gap_id,
+                    source_platform=r.source_platform,
+                    failure_reason=r.failure_reason,
+                    proposed_tool_name=r.proposed_tool_name,
+                    proposed_capability=r.proposed_capability,
+                    implementation_outline=r.implementation_outline,
+                    priority=r.priority,
+                    occurrences=r.occurrences,
+                    created_at=r.created_at,
+                )
+                for r in res.scalars().all()
+            ]
+
+    async def record_api_usage(
+        self,
+        provider: str,
+        usage_date: date,
+        calls_delta: int = 1,
+        rate_limit_delta: int = 0,
+        last_error: str = "",
+    ) -> dict[str, Any]:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(
+                ApiUsageDailyORM.provider == provider,
+                ApiUsageDailyORM.usage_date == usage_date,
+            )
+            res = await session.execute(stmt)
+            row = res.scalar_one_or_none()
+            now = utc_now()
+            if row is None:
+                row = ApiUsageDailyORM(
+                    provider=provider,
+                    usage_date=usage_date,
+                    calls_count=calls_delta,
+                    rate_limit_hits=rate_limit_delta,
+                    last_error=last_error,
+                    alert_acknowledged=False,
+                    updated_at=now,
+                )
+                session.add(row)
+            else:
+                row.calls_count += calls_delta
+                row.rate_limit_hits += rate_limit_delta
+                if last_error:
+                    row.last_error = last_error
+                if rate_limit_delta > 0:
+                    row.alert_acknowledged = False
+                row.updated_at = now
+            await session.commit()
+            return {
+                "provider": row.provider,
+                "usage_date": row.usage_date.isoformat(),
+                "calls_count": row.calls_count,
+                "rate_limit_hits": row.rate_limit_hits,
+                "last_error": row.last_error,
+                "last_reminded_at": row.last_reminded_at,
+                "alert_acknowledged": row.alert_acknowledged,
+            }
+
+    async def mark_quota_reminded(self, provider: str, usage_date: date) -> None:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(
+                ApiUsageDailyORM.provider == provider,
+                ApiUsageDailyORM.usage_date == usage_date,
+            )
+            res = await session.execute(stmt)
+            row = res.scalar_one_or_none()
+            if row:
+                row.last_reminded_at = utc_now()
+                await session.commit()
+
+    async def acknowledge_quota_alerts(self, usage_date: date) -> None:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(ApiUsageDailyORM.usage_date == usage_date)
+            res = await session.execute(stmt)
+            for row in res.scalars().all():
+                row.alert_acknowledged = True
+            await session.commit()
+
+    async def get_daily_api_usage(self, usage_date: date) -> list[dict[str, Any]]:
+        async with self.session_factory() as session:
+            stmt = select(ApiUsageDailyORM).where(ApiUsageDailyORM.usage_date == usage_date)
+            res = await session.execute(stmt)
+            return [
+                {
+                    "provider": r.provider,
+                    "usage_date": r.usage_date.isoformat(),
+                    "calls_count": r.calls_count,
+                    "rate_limit_hits": r.rate_limit_hits,
+                    "last_error": r.last_error,
+                    "last_reminded_at": r.last_reminded_at.isoformat() if r.last_reminded_at else None,
+                    "alert_acknowledged": r.alert_acknowledged,
+                }
+                for r in res.scalars().all()
+            ]
