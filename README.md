@@ -1,8 +1,9 @@
-# JobSR
+# JobSR — AI Job Search & Outreach Agent
 
-Autonomous AI job & internship search agent (WIP).
+Self-hosted Python pipeline for discovering and filtering fresher & internship opportunities.
 
-## Initial Goals
-- Scrape fresher & internship roles across portals and company career pages
-- Filter by location, experience, and INR/USD monthly compensation
-- Research contacts, prepare outreach drafts, and require manual approval
+## Architecture Progress
+- **Personal Workspace (`user_data/`):** Isolated YAML configs (`candidate_profile.yaml`, `search_preferences.yaml`, `companies.yaml`, `prompts.yaml`) and PDF resume parsing
+- **Database:** Async PostgreSQL + SQLAlchemy 2.0 ORM (`src/job_agent/db.py`)
+- **Quota & Resilience:** `SlidingWindowRateLimiter` (`12 RPM` / `220K TPM` / `500 RPD` free-tier guardrails) + `tenacity` retries
+- **Filtering:** Experience bounds, target cities/remote rules, and INR/USD monthly compensation normalizer
