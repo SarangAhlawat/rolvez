@@ -1,9 +1,16 @@
-# JobSR — AI Job Search & Outreach Agent
+# JobSR — Autonomous AI Job Search & Outreach Agent
 
-Self-hosted Python pipeline for discovering and filtering fresher & internship opportunities.
+Self-hosted job search pipeline powered by **Google Gemini**, **LangGraph**, **PostgreSQL**, **Google Sheets**, **Gmail API**, and **Telegram**.
 
-## Architecture Progress
-- **Personal Workspace (`user_data/`):** Isolated YAML configs (`candidate_profile.yaml`, `search_preferences.yaml`, `companies.yaml`, `prompts.yaml`) and PDF resume parsing
-- **Database:** Async PostgreSQL + SQLAlchemy 2.0 ORM (`src/job_agent/db.py`)
-- **Quota & Resilience:** `SlidingWindowRateLimiter` (`12 RPM` / `220K TPM` / `500 RPD` free-tier guardrails) + `tenacity` retries
-- **Filtering:** Experience bounds, target cities/remote rules, and INR/USD monthly compensation normalizer
+## Features Implemented
+- Multi-portal & company watchlist scrapers with 24-hour recency, entity resolution, and INR/USD filtering
+- PDF resume parsing, recruiter/lead contact research, and role-specific draft generation
+- Two-way PostgreSQL <-> Google Sheets sync, Gmail OAuth sender, and Telegram approval bot (`AUTO_APPLY_ENABLED=false` by default)
+
+## Setup
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+cp .env.example .env
+cp -r user_data.example user_data
+.venv/bin/pytest -v
+```
