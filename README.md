@@ -14,3 +14,17 @@ cp .env.example .env
 cp -r user_data.example user_data
 .venv/bin/pytest -v
 ```
+
+## CLI Commands & Background Execution
+```bash
+.venv/bin/job-agent init-sheet
+.venv/bin/job-agent auth-gmail
+.venv/bin/job-agent search-once
+.venv/bin/job-agent run
+```
+
+Run persistently in background with `tmux`:
+```bash
+tmux new -s job-agent
+.venv/bin/job-agent run
+```
