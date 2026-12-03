@@ -130,6 +130,8 @@ def build_langchain_tools(tb: AgentToolbox) -> list:
         search_jobs_tool,
         research_company_contacts_tool,
         list_jobs_in_sheet_tool,
+        sync_db_to_sheet_tool,
+        edit_google_sheet_tool,
         poll_sheet_confirmations_tool,
         send_telegram_notification_tool,
         apply_to_confirmed_job_tool,

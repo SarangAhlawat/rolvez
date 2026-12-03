@@ -460,6 +460,12 @@ class JobAgentOrchestrator:
 
         return {"updated_from_sheet": updated_count, "added_from_sheet": added_count}
 
+    async def sync_two_way(self, overwrite_all: bool = False) -> dict[str, Any]:
+        """Full two-way sync: Sheet -> PostgreSQL first (preserving user edits), then PostgreSQL -> Sheet."""
+        s2d = await self.sync_sheet_to_db()
+        d2s = await self.sync_all_db_to_sheet(overwrite_all=overwrite_all)
+        return {**s2d, **d2s}
+
     async def poll_and_apply_confirmed(self) -> list[ApplicationOutcome]:
         """Poll Google Sheet -> DB (edits, Manual Status, Confirmed, Skipped, new rows), then process confirmed."""
         await self.db.init()
