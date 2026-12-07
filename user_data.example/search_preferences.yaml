@@ -47,7 +47,10 @@ exclude_senior_keywords:
   - "3+ years"
   - "2+ years"
 
+min_experience_years: 0
+max_low_experience_years: 1
 max_experience_years: 2
+min_single_exp_reject: 2
 max_job_age_hours: 24
 
 locations:

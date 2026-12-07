@@ -1,0 +1,7 @@
+# Optional example Google Sheet custom layout (`user_data/sheet_layout.yaml`).
+# Usually auto-created and managed by the Natural-Language Sheet Editor (`POST /sheet/edit`).
+# Copy to `user_data/sheet_layout.yaml` ONLY if you want to define custom extra columns manually.
+
+custom_columns:
+  - "Priority"
+  - "Notes"

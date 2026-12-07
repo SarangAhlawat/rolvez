@@ -89,7 +89,12 @@ class JobApplicationTool:
 
         resume_path = Path(job.draft.resume_file)
         if not resume_path.is_absolute():
-            resume_path = PROJECT_ROOT / resume_path
+            candidate = self.settings.user_data_path / resume_path
+            if candidate.exists():
+                resume_path = candidate
+            else:
+                resolved = resolve_user_data_path(str(resume_path))
+                resume_path = resolved if resolved.exists() else (PROJECT_ROOT / resume_path)
 
         ctx = load_candidate_context()
         cand_name = ctx["profile"].get("name", "Candidate")

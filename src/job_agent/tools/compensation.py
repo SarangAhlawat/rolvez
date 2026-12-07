@@ -182,18 +182,22 @@ def matches_role_and_experience(title: str, description: str = "", prefs: dict |
     if max_exp <= 2 and re.search(r"\b(?:sde|engineer|developer)\s*(?:-| )?(?:2|3|ii|iii|iv)\b", title_lower):
         return False
 
-    # Check fresher experience ranges (0-2 yrs)
+    # Check experience ranges like "1 - 4 yrs", "1-3 years", "2-5 yrs"
+    min_exp_yrs = int(prefs.get("min_experience_years", 0))
+    max_low_exp = int(prefs.get("max_low_experience_years", 1))
+    min_single_reject = int(prefs.get("min_single_exp_reject", max_exp))
     exp_ranges = re.findall(r"(\d+)\s*(?:to|-|–)\s*(\d+)\s*(?:years?|yrs?)", combined)
     for low_s, high_s in exp_ranges:
         low_v, high_v = int(low_s), int(high_s)
-        if low_v > 1 or high_v > max_exp:
+        if low_v > max_low_exp or high_v > max_exp or high_v < min_exp_yrs:
             return False
 
+    # Reject single mentions above configured threshold (e.g., "2+ years", "3+ yrs" for freshers)
     single_exp = re.findall(r"(\d+)\s*\+\s*(?:years?|yrs?)", combined)
-    if any(int(y) >= 2 for y in single_exp):
+    if any(int(y) >= min_single_reject for y in single_exp):
         return False
     min_exp_mentions = re.findall(r"(?:min(?:imum)?|at\s+least)\s+(\d+)\s*(?:years?|yrs?)", combined)
-    if any(int(y) >= 2 for y in min_exp_mentions):
+    if any(int(y) >= min_single_reject for y in min_exp_mentions):
         return False
 
     if any(rk in title_lower for rk in role_kws):

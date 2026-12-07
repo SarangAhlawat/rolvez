@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from job_agent.config import PROJECT_ROOT, Settings, get_settings, load_yaml_config
+from job_agent.config import Settings, get_settings, load_yaml_config
 from job_agent.db import JobDatabase
 from job_agent.llm import GeminiClient
 from job_agent.models import ApplicationStatus, CapabilityGapSpec, RawJobPosting, SkillGapAnalysis
@@ -193,7 +193,7 @@ class ToolRequirementAnalyzer:
                 specs.append(spec)
 
         all_gaps = await self.db.list_capability_gaps()
-        export_path = PROJECT_ROOT / "data" / "capability_gaps.json"
+        export_path = self.settings.user_data_path / "data" / "capability_gaps.json"
         export_path.parent.mkdir(parents=True, exist_ok=True)
         export_path.write_text(
             json.dumps([g.model_dump(mode="json") for g in all_gaps], indent=2),

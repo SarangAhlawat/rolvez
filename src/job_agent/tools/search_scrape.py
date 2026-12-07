@@ -437,10 +437,19 @@ class MultiSourceJobScraper:
     # ------------------------------------------------------------------
     async def scrape_naukri(self, queries: list[str]) -> list[RawJobPosting]:
         postings: list[RawJobPosting] = []
-        naukri_urls = [
-            "https://www.naukri.com/ai-engineer-jobs-in-india?experience=0&jobAge=1",
-            "https://www.naukri.com/python-backend-developer-jobs-in-india?experience=0&jobAge=1",
-        ]
+        prefs = load_yaml_config("search_preferences.yaml")
+        portal_urls = prefs.get("portal_urls", {}).get("naukri", [])
+        if portal_urls:
+            naukri_urls = [str(u) for u in portal_urls]
+        else:
+            min_exp = int(prefs.get("min_experience_years", 0))
+            max_days = max(1, int(prefs.get("max_job_age_hours", 24)) // 24)
+            roles = prefs.get("target_roles", ["AI Engineer", "Python Backend Engineer"])[:3]
+            cities = prefs.get("locations", {}).get("allowed_cities", ["india"])[:2]
+            naukri_urls = [
+                f"https://www.naukri.com/{r.lower().replace(' ', '-')}-jobs-in-{cities[i % len(cities)].lower().replace(' ', '-')}?experience={min_exp}&jobAge={max_days}"
+                for i, r in enumerate(roles)
+            ]
         for url in naukri_urls:
             try:
                 html = await self._fetch_portal_html(url, "naukri")
