@@ -1,0 +1,31 @@
+JobSR (JobSR Command)
+Copyright (C) 2026 Sarang Ahlawat
+
+Original Author and Copyright Holder (Original Project Contributions):
+  Sarang Ahlawat
+
+Public Open-Source License:
+  This project is publicly licensed under the GNU Affero General Public License,
+  Version 3.0 or (at your option) any later version (SPDX: AGPL-3.0-or-later).
+  See the LICENSE file in the root of this repository for the complete license text.
+
+Dual / Commercial Licensing & Maintainer Rights:
+  Sarang Ahlawat retains copyright in his original contributions and holds rights
+  granted by contributors under CLA.md to use, modify, distribute, sublicense,
+  commercialize, offer hosted/SaaS editions, and create closed-source or
+  proprietary derivative works from the codebase outside the terms of AGPL-3.0.
+
+Contributor Copyright Preservation:
+  Third-party contributors who submit contributions under CLA.md retain
+  copyright ownership of their own contributions unless otherwise explicitly
+  agreed in writing.
+
+Trademarks & Branding:
+  The names "JobSR", "JobSR Command", and associated project branding are not
+  granted under the GNU AGPL-3.0 license (per AGPL-3.0 Section 7(e)). Please
+  review TRADEMARK.md for rules governing permissible and restricted uses.
+
+Third-Party Components:
+  This project incorporates third-party open-source Python packages and tools
+  listed in pyproject.toml. Each third-party package remains subject to its
+  respective open-source license and copyright notices.
