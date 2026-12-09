@@ -221,6 +221,9 @@ class TelegramTool:
         query = update.callback_query
         if not query or not query.data:
             return
+        if not self._is_authorized_chat(update):
+            await query.answer("Unauthorized.", show_alert=True)
+            return
         await query.answer()
 
         action, _, job_id = query.data.partition(":")
@@ -263,9 +266,13 @@ class TelegramTool:
         await update.message.reply_text(self.format_help_text(chat_id), parse_mode=ParseMode.HTML)
 
     async def _cmd_help(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         await update.message.reply_text(self.format_help_text(), parse_mode=ParseMode.HTML)
 
     async def _cmd_status(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         jobs = await self.db.list_jobs(limit=500)
         counts: dict[str, int] = {}
         for j in jobs:
@@ -277,6 +284,8 @@ class TelegramTool:
         await update.message.reply_text("\n".join(lines))
 
     async def _cmd_pending(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         pending = await self.db.list_jobs(status=ApplicationStatus.PENDING_REVIEW, limit=10)
         if not pending:
             await update.message.reply_text("No pending jobs awaiting review.")
@@ -285,27 +294,37 @@ class TelegramTool:
             await self.send_job_for_approval(j)
 
     async def _cmd_search_now(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         await update.message.reply_text("🔍 Running immediate job search cycle...")
         if self.on_search_now_callback:
             summary = await self.on_search_now_callback()
             await update.message.reply_text(summary)
 
     async def _cmd_poll_now(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         if self.on_poll_now_callback:
             summary = await self.on_poll_now_callback()
             await update.message.reply_text(summary)
 
     async def _cmd_timer(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         if self.on_timer_callback:
             summary = await self.on_timer_callback()
             await update.message.reply_text(summary, parse_mode=ParseMode.HTML)
 
     async def _cmd_gaps(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         if self.on_gaps_callback:
             summary = await self.on_gaps_callback()
             await update.message.reply_text(summary[:4000])
 
     async def _cmd_quota(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not await self._guard_command(update):
+            return
         if self.on_quota_callback:
             summary = await self.on_quota_callback()
             await update.message.reply_text(summary[:4000], parse_mode=ParseMode.HTML)

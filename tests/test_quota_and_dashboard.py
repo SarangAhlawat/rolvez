@@ -126,9 +126,44 @@ async def test_dashboard_and_quota_endpoints(tmp_path: Path):
         resp_logs = client.get("/logs?lines=50&level=ALL")
         assert resp_logs.status_code == 200
         assert "lines" in resp_logs.json()
+        assert resp_logs.headers.get("x-content-type-options") == "nosniff"
+        assert resp_logs.headers.get("x-frame-options") == "DENY"
+
+        # Input validation checks
+        assert client.post("/agent/ask", json={"prompt": "   "}).status_code == 422
+        assert client.post("/sheet/edit", json={"instruction": ""}).status_code == 422
+        assert client.post("/jobs/bad!id/skip").status_code == 422
+        assert client.get("/jobs?limit=50000").status_code == 422
     finally:
         main_module.orchestrator.db = orig_db
         main_module.orchestrator.quota_monitor = orig_qm
         main_module.orchestrator.sheets.sync_job_row = orig_sync
         await db.dispose()
 
+
+async def test_telegram_rejects_unauthorized_chat(tmp_path: Path):
+    db = JobDatabase(tmp_path / "tg_auth.db")
+    await db.init()
+    tg = TelegramTool(
+        db=db,
+        settings=Settings(_env_file=None, TELEGRAM_BOT_TOKEN="123456:fake_token", TELEGRAM_CHAT_ID="999000111"),
+    )
+
+    stranger_msg = SimpleNamespace(reply_text=AsyncMock())
+    stranger_update = SimpleNamespace(effective_chat=SimpleNamespace(id=12345), message=stranger_msg)
+    await tg._cmd_status(stranger_update, None)
+    stranger_msg.reply_text.assert_awaited_once_with("Unauthorized chat ID.")
+
+    cb_reply = SimpleNamespace(reply_text=AsyncMock())
+    cb_query = SimpleNamespace(data="confirm:job1234", answer=AsyncMock(), message=cb_reply)
+    stranger_cb_update = SimpleNamespace(effective_chat=SimpleNamespace(id=12345), callback_query=cb_query)
+    tg.on_confirm_callback = AsyncMock(return_value="ok")
+    await tg._handle_callback(stranger_cb_update, None)
+    cb_query.answer.assert_awaited_once_with("Unauthorized.", show_alert=True)
+    tg.on_confirm_callback.assert_not_awaited()
+
+    owner_msg = SimpleNamespace(reply_text=AsyncMock())
+    owner_update = SimpleNamespace(effective_chat=SimpleNamespace(id=999000111), message=owner_msg)
+    await tg._cmd_status(owner_update, None)
+    assert "Total tracked jobs" in owner_msg.reply_text.call_args.args[0]
+    await db.dispose()

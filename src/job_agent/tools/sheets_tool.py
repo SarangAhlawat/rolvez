@@ -322,11 +322,17 @@ class GoogleSheetsTool:
             for k, v in existing_custom_cells.items():
                 value_map.setdefault(k, v)
 
+        def _safe_cell(val: Any) -> Any:
+            if isinstance(val, str) and val.startswith(("=", "+", "-", "@")):
+                if not PHONE_PREFIX_RE.match(val.strip()):
+                    return "'" + val
+            return val
+
         row: list[Any] = []
         for col in cols:
             key = col["key"]
             val = value_map.get(key, col.get("default", ""))
-            row.append(val)
+            row.append(_safe_cell(val))
         return row
 
     async def append_jobs(self, jobs: list[JobRecord]) -> dict[str, int]:

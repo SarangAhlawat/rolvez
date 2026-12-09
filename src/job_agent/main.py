@@ -184,6 +184,13 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="AI Job Search & Application Agent", version="0.1.0", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -283,7 +290,7 @@ async def sync_db_to_sheet(overwrite_all: bool = False):
 
 
 @app.post("/jobs/{job_id}/manual-status")
-async def set_manual_status(job_id: str, body: ManualStatusRequest):
+async def set_manual_status(job_id: JobIdPath, body: ManualStatusRequest):
     job = await orchestrator.db.get_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -316,7 +323,7 @@ async def edit_google_sheet(req: SheetEditRequest):
 
 
 @app.post("/jobs/{job_id}/confirm")
-async def confirm_and_apply(job_id: str, body: ConfirmRequest | None = None):
+async def confirm_and_apply(job_id: JobIdPath, body: ConfirmRequest | None = None):
     job = await orchestrator.db.mark_confirmed(job_id, via="dashboard")
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -342,7 +349,7 @@ async def confirm_and_apply(job_id: str, body: ConfirmRequest | None = None):
 
 
 @app.post("/jobs/{job_id}/skip")
-async def skip_job(job_id: str):
+async def skip_job(job_id: JobIdPath):
     job = await orchestrator.db.update_status(job_id, ApplicationStatus.SKIPPED, "Skipped via Dashboard")
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -354,7 +361,7 @@ async def skip_job(job_id: str):
 
 
 @app.post("/jobs/{job_id}/regenerate")
-async def regenerate_job_draft(job_id: str):
+async def regenerate_job_draft(job_id: JobIdPath):
     job = await orchestrator.handle_telegram_regen(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -523,7 +530,7 @@ async def get_recent_logs(lines: int = Query(default=200, ge=10, le=1000), level
         filtered = [ln for ln in raw_lines if f"| {lvl}" in ln]
     else:
         filtered = raw_lines
-    sanitized = filtered[-lines:]
+    sanitized = [_SECRET_LOG_RE.sub("[REDACTED]", ln) for ln in filtered[-lines:]]
     return {
         "log_file": str(log_path),
         "total_lines": len(raw_lines),

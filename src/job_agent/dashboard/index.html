@@ -841,7 +841,7 @@
         const scoreCls = score >= 80 ? 'high' : (score >= 65 ? 'mid' : '');
         const comp = j.compensation?.raw_text || 'Not Specified';
         return `
-          <tr onclick="openDrawer('${esc(j.job_id)}')">
+          <tr data-job-id="${esc(j.job_id)}" onclick="openDrawer(this.dataset.jobId)">
             <td>
               <div class="role-title">${esc(j.title)}</div>
               <div class="company-name">${esc(j.company)}</div>
@@ -1122,7 +1122,7 @@
               <span class="status-chip ${esc(t.status.includes('Active') || t.status.includes('Configured') || t.status.includes('Authorized') || t.status.includes('Ready') ? 'Applied' : 'Pending')}">${esc(t.status)}</span>
               <div class="mono sub-line" style="margin-top:4px;">${esc(t.usage_stat)}</div>
             </div>
-            ${t.example ? `<button class="mini-btn" onclick="tryToolInStudio('${esc(t.example)}')">Use in Studio</button>` : ''}
+            ${t.example ? `<button class="mini-btn" data-example="${esc(t.example)}" onclick="tryToolInStudio(this.dataset.example)">Use in Studio</button>` : ''}
           </div>
         </div>
       `).join('');
