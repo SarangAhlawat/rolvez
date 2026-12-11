@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: job-sr-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-job_agent}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-job_agent}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  job-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: job-sr-agent:latest
+    container_name: job-sr-agent
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql+asyncpg://postgres:postgres@postgres:5432/job_agent}
+      USER_DATA_DIR: /app/user_data
+      LOG_FILE: /app/user_data/logs/job_agent.log
+      API_HOST: 0.0.0.0
+      API_PORT: 8080
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    volumes:
+      - ./user_data:/app/user_data
+
+volumes:
+  pg_data:
