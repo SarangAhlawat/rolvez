@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/SarangAhlawat/rolvez/security/advisories/new
+    about: Report security vulnerabilities privately via GitHub Security Advisories (see SECURITY.md).
+  - name: Contributing & CLA Guide
+    url: https://github.com/SarangAhlawat/rolvez/blob/main/CONTRIBUTING.md
+    about: Read CONTRIBUTING.md and CLA.md before opening a Pull Request.

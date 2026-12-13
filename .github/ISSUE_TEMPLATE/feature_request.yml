@@ -1,0 +1,31 @@
+name: Feature Request
+description: Suggest a new feature or improvement for Rolvez
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Automated browser portal submission and CAPTCHA-bypass features are out of scope per `CONTRIBUTING.md`.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What problem does this solve or what workflow would it improve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: How should this work (CLI, dashboard, config keys, or pipeline stage)?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or Additional Context
+      description: Any workarounds, examples, or links.

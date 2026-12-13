@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Rolvez
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** report security vulnerabilities here—use [GitHub Security Advisories](https://github.com/SarangAhlawat/rolvez/security/advisories/new) (see `SECURITY.md`).
+        Never paste `.env` secrets, API keys, OAuth tokens, or personal `user_data/` files.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug or unexpected behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Commands, endpoints, or actions that trigger the issue.
+      placeholder: |
+        1. Run `rolvez ...`
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen instead.
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, Docker vs local `.venv`, and commit/tag if known.
+      placeholder: "Ubuntu 24.04, Python 3.12, local .venv"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Output
+      description: Redact any personal emails, paths, or tokens before pasting.
+      render: text

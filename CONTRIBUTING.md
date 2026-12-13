@@ -15,7 +15,7 @@ By participating in this project, you agree to keep contributions respectful, we
 
 ### How to Sign the CLA on a Pull Request
 
-Until an automated CLA bot is enabled on the repository, include the following exact confirmation in your Pull Request description (or first PR comment) and use `git commit -s` (`Signed-off-by:`):
+Until an automated CLA bot is enabled on the repository, opening a Pull Request with the CLA confirmation in the [Pull Request template](.github/PULL_REQUEST_TEMPLATE.md) (or including the statement below in your PR description/first comment) and signing off commits (`git commit -s`) constitutes acceptance:
 
 ```text
 I have read and agree to the terms of the Contributor License Agreement in CLA.md, and I confirm that I have the right to grant the licenses described therein for my contribution.

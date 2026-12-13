@@ -145,7 +145,11 @@ docker compose logs -f rolvez
 
 ```text
 rolvez/
-├── .github/workflows/ci.yml       # Automated GitHub Actions compile + pytest + Compose check
+├── .github/
+│   ├── CODEOWNERS                 # Default repository reviewer (@SarangAhlawat)
+│   ├── PULL_REQUEST_TEMPLATE.md   # PR checklist & short CLA confirmation
+│   ├── ISSUE_TEMPLATE/            # Structured bug report & feature request forms
+│   └── workflows/ci.yml           # Automated GitHub Actions compile + pytest + Compose check
 ├── AGENT.md                       # Compact architecture & invariant guide for AI agents/contributors
 ├── CHANGELOG.md                   # Semantic-versioned release history (v0.1.0+)
 ├── CODE_OF_CONDUCT.md             # Contributor Covenant community standards

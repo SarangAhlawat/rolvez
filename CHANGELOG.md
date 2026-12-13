@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **GitHub Collaboration Templates (`.github/`)**: Added `PULL_REQUEST_TEMPLATE.md` (with concise CLA acceptance checklist), structured `ISSUE_TEMPLATE/` forms (`bug_report.yml`, `feature_request.yml`, `config.yml`), and `CODEOWNERS`.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
