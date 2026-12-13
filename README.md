@@ -85,6 +85,8 @@ flowchart LR
 
 ```bash
 git clone https://github.com/SarangAhlawat/rolvez.git && cd rolvez
+
+# LINUX/MAC/WSL (FOR WINDOWS SEE COMMENT BELOW)
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 # Interactive 2-minute setup (scaffolds .env + user_data/, chooses SQLite or PostgreSQL,
@@ -92,6 +94,11 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/rolvez init
 .venv/bin/rolvez doctor
 .venv/bin/rolvez run
+
+# WINDOWS (PowerShell): replace `python3` -> `python` and `.venv/bin/` -> `.venv\Scripts\`
+
+#   python -m venv .venv; .venv\Scripts\pip install -e ".[dev]"
+#   .venv\Scripts\rolvez init; .venv\Scripts\rolvez doctor; .venv\Scripts\rolvez run
 ```
 *(With SQLite selected, the project is now running. Or manually `cp .env.example .env && cp -r user_data.example user_data` — see [user_data.example/README.md](user_data.example/README.md).)*
 
