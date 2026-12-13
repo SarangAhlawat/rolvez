@@ -390,6 +390,7 @@
         <div class="topbar-left">
           <h1 class="view-heading" id="viewTitle">Job Pipeline</h1>
           <span class="mode-chip" id="modeChip">Manual Apply Mode</span>
+          <span class="mode-chip" id="llmChip">LLM: --</span>
         </div>
         <div class="topbar-right">
           <div class="timer-pill">
@@ -742,9 +743,15 @@
       if (h.candidate_name) {
         document.getElementById('brandSub').textContent = `${h.candidate_name} • ${h.candidate_subtitle || 'AI Job Agent'}`;
       }
+      const dbName = h.database_dialect === 'postgresql' ? 'PostgreSQL' : (h.database_dialect === 'sqlite' ? 'SQLite' : (h.database_dialect || 'Database'));
+      const dbOk = h.database_dialect === 'postgresql' || h.database_dialect === 'sqlite';
+      const provLabel = h.llm_provider === 'ollama' ? 'Ollama' : 'Gemini';
+      const modelLabel = h.llm_model || h.gemini_model || 'unconfigured';
+      const llmName = `${provLabel}: ${modelLabel}`;
+      const llmOk = h.llm_configured !== undefined ? h.llm_configured : h.gemini_configured;
       const items = [
-        ['PostgreSQL', h.database_dialect === 'postgresql' ? 'ok' : 'warn'],
-        ['Gemini (' + (h.gemini_model || '').replace('gemini-', '') + ')', h.gemini_configured ? 'ok' : 'bad'],
+        ['DB: ' + dbName, dbOk ? 'ok' : 'warn'],
+        [llmName, llmOk ? 'ok' : 'bad'],
         ['Google Sheets', h.sheets_configured ? 'ok' : 'bad'],
         ['Gmail OAuth', h.gmail_authorized ? 'ok' : 'warn'],
         ['Telegram Bot', h.telegram_configured ? 'ok' : 'bad'],
@@ -752,6 +759,12 @@
       document.getElementById('sidebarHealth').innerHTML = items.map(([label, st]) =>
         `<div class="health-row"><span>${esc(label)}</span><span class="dot ${st}"></span></div>`
       ).join('');
+
+      const llmChip = document.getElementById('llmChip');
+      if (llmChip) {
+        llmChip.textContent = `${provLabel} • ${modelLabel}`;
+        llmChip.classList.toggle('active', Boolean(llmOk));
+      }
 
       const chip = document.getElementById('modeChip');
       if (h.auto_apply_enabled) {

@@ -26,10 +26,18 @@ class Settings(BaseSettings):
     # Personal User Data Space
     user_data_dir: str = Field(default="./user_data", alias="USER_DATA_DIR")
 
+    # LLM Provider ("gemini" or "ollama")
+    llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")
+
     # Gemini
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_MODEL")
     gemini_reasoning_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_REASONING_MODEL")
+
+    # Ollama (Local LLM — recommended for 8 GB RAM laptops: qwen2.5:3b)
+    ollama_base_url: str = Field(default="http://localhost:11434", alias="OLLAMA_BASE_URL")
+    ollama_model: str = Field(default="qwen2.5:3b", alias="OLLAMA_MODEL")
+    ollama_reasoning_model: str = Field(default="qwen2.5:3b", alias="OLLAMA_REASONING_MODEL")
 
     # PostgreSQL / SQLAlchemy Async
     database_url: str = Field(

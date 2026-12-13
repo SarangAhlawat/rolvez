@@ -594,6 +594,9 @@ class JobAgentOrchestrator:
         tool_node = ToolNode(tools)
 
         async def call_model(state: ChatAgentState) -> dict[str, Any]:
+            if self.llm.is_ollama:
+                resp = await llm_with_tools.ainvoke(state["messages"])
+                return {"messages": [resp]}
             est = self.llm.estimate_tokens(str(state["messages"][-1].content))
             resp = await run_with_retry_and_timeout(
                 lambda: llm_with_tools.ainvoke(state["messages"]),

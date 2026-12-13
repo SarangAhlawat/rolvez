@@ -351,7 +351,9 @@ class MultiSourceJobScraper:
         if queries:
             search_terms[0] = (queries[0], "India" if any("india" in c.lower() for c in cities) else "Remote")
         async with httpx.AsyncClient(headers=DEFAULT_HEADERS, timeout=self._http_timeout(), follow_redirects=True) as client:
-            for keywords, location in search_terms:
+            for idx, (keywords, location) in enumerate(search_terms):
+                if idx > 0:
+                    await asyncio.sleep(1.5)
                 api_url = (
                     "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
                     f"?keywords={quote_plus(keywords)}&location={quote_plus(location)}&f_TPR=r86400&start=0"
@@ -627,7 +629,7 @@ class MultiSourceJobScraper:
                 await self.db.record_scrape_failure("web_discovery_ddgs", q, str(exc))
 
         # Also use Gemini Google Search Grounding when Gemini API key is configured
-        if self.llm.is_configured:
+        if self.llm.is_configured and getattr(self.llm, "has_web_grounding", True):
             try:
                 g_prompt = (
                     "Find job postings published in the LAST 24 HOURS ONLY for fresher or internship openings matching: "
