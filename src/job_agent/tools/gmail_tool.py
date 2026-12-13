@@ -64,7 +64,7 @@ class GmailCloudTool:
             return creds
 
         raise RuntimeError(
-            "Gmail OAuth token not found or expired. Run `.venv/bin/job-agent auth-gmail` once to authorize."
+            "Gmail OAuth token not found or expired. Run `.venv/bin/rolvez auth-gmail` once to authorize."
         )
 
     def authorize_interactive_sync(self) -> Path:

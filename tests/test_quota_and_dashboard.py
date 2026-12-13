@@ -86,7 +86,7 @@ async def test_dashboard_and_quota_endpoints(tmp_path: Path):
         client = TestClient(main_module.app, raise_server_exceptions=True)
         resp_html = client.get("/")
         assert resp_html.status_code == 200
-        assert "AI Job & Internship Agent Dashboard" in resp_html.text
+        assert "Rolvez" in resp_html.text
 
         resp_jobs = client.get("/jobs")
         assert resp_jobs.status_code == 200

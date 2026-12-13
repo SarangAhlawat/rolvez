@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: job-sr-postgres
+    container_name: rolvez-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -17,12 +17,12 @@ services:
       timeout: 5s
       retries: 10
 
-  job-agent:
+  rolvez:
     build:
       context: .
       dockerfile: Dockerfile
-    image: job-sr-agent:latest
-    container_name: job-sr-agent
+    image: rolvez:latest
+    container_name: rolvez-agent
     restart: unless-stopped
     depends_on:
       postgres:

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **JobSR** will be documented in this file.
+All notable changes to **Rolvez** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - **LangGraph Discovery & Chat Orchestration (`src/job_agent/agent/graph.py`, `tool_registry.py`)**:
   - 5-stage scheduled discovery pipeline (`scrape_sources` -> `filter_and_deduplicate` -> `analyze_and_draft` -> `publish_to_sheet_and_telegram` -> `audit_capability_gaps`) running every 30 minutes via `APScheduler`.
-  - Interactive ReAct tool-calling agent (`job-agent chat`, `POST /agent/ask`, Dashboard Studio) with 10 registered `@tool` bindings.
+  - Interactive ReAct tool-calling agent (`rolvez chat`, `POST /agent/ask`, Dashboard Studio) with 10 registered `@tool` bindings.
 - **Multi-Source Job Discovery & Filtering (`tools/search_scrape.py`, `tools/compensation.py`)**:
   - Scrapes LinkedIn, Indeed India, Naukri, Hirist, Wellfound, Greenhouse/Lever/Ashby company watchlists, HTML career pages, `ddgs`, and Gemini Google Search Grounding for last-24-hour openings.
   - Resolves actual hiring company names and filters by configurable role keywords, experience bounds, target cities/remote rules, and INR/USD monthly compensation.

@@ -1,7 +1,7 @@
 [project]
-name = "job-sr-agent"
+name = "rolvez"
 version = "0.1.0"
-description = "Autonomous AI Job & Internship Search, Review & Outreach Agent powered by Gemini, LangGraph, PostgreSQL, Google Sheets, Gmail API, and Telegram."
+description = "Rolvez — Autonomous AI Job Search, Contact Research & Confirmation-Gated Outreach Agent powered by Gemini, LangGraph, PostgreSQL, Google Sheets, Gmail API, and Telegram."
 readme = "README.md"
 license = { text = "AGPL-3.0-or-later" }
 authors = [{ name = "Sarang Ahlawat" }]
@@ -52,6 +52,7 @@ dev = [
 ]
 
 [project.scripts]
+rolvez = "job_agent.cli:app"
 job-agent = "job_agent.cli:app"
 
 [build-system]

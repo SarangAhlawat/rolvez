@@ -253,7 +253,7 @@ class TelegramTool:
                     )
 
     def format_help_text(self, chat_id: int | str = "") -> str:
-        lines = ["🤖 <b>AI Job Search Agent — Commands</b>"]
+        lines = ["🤖 <b>Rolvez - Agent Commands</b>"]
         if chat_id:
             lines.append(f"Your Chat ID: <code>{chat_id}</code>")
         lines.append("")

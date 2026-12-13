@@ -1,6 +1,6 @@
-# Contributing to JobSR
+# Contributing to Rolvez
 
-Thank you for contributing to **JobSR**, originally created and maintained by **Sarang Ahlawat**.
+Thank you for contributing to **Rolvez**, originally created and maintained by **Sarang Ahlawat**.
 
 By participating in this project, you agree to keep contributions respectful, well-tested, privacy-safe, and aligned with the licensing and contributor rules below.
 

@@ -1,88 +1,37 @@
-# AGENT.md — Architecture & Agent Engineering Guide
+# AGENT.md — Rolvez Context & Engineering Guide
 
-Guide for contributors and AI coding agents working on **JobSR**.
+Self-hosted autonomous AI job-search & outreach pipeline (`LangGraph`, `Google Gemini`, `PostgreSQL`, `SQLAlchemy`, `Google Sheets`, `Gmail OAuth`, `Telegram`, `FastAPI`).
 
----
+## 1. Architecture at a Glance
+- **Scheduled Discovery (`JobAgentOrchestrator._build_discovery_graph`)**: `scrape_sources` -> `filter_and_deduplicate` -> `analyze_and_draft` (deterministic pre-score first, then LLM skill-gap + contact research + draft within per-cycle budget) -> `publish_to_sheet_and_telegram` -> `audit_capability_gaps`.
+- **Interactive ReAct (`ask_interactive_agent`)**: `agent` <-> `tools` (`ToolNode`) binding 10 `@tool` functions (`search_jobs_tool`, `research_company_contacts_tool`, `list_jobs_in_sheet_tool`, `sync_db_to_sheet_tool`, `edit_google_sheet_tool`, `poll_sheet_confirmations_tool`, `send_telegram_notification_tool`, `apply_to_confirmed_job_tool`, `analyze_new_tool_requirements_tool`, `analyze_skill_gap_tool`).
+- **Persistence Split**: **PostgreSQL** (`db.py`) is the system of record; **Google Sheets** (`sheets_tool.py`) is the human review table synced two-way.
 
-## 1. Agent Architecture (`src/job_agent/agent/graph.py`)
+## 2. Progressive File Map (Open Only What You Need)
+| Path | Load When Editing |
+| :--- | :--- |
+| `src/job_agent/config.py` | Env settings, quota caps, or `user_data/` vs `user_data.example/` resolution |
+| `src/job_agent/models.py` | `JobRecord`, `DraftApplication`, status enums, `compute_job_id` |
+| `src/job_agent/db.py` | Async SQLAlchemy tables (`jobs`, `scrape_failures`, `capability_gaps`, `api_usage_daily`) |
+| `src/job_agent/resilience.py` & `llm.py` | `SlidingWindowRateLimiter`, quota-aware `429` retries, timeouts, Gemini SDK |
+| `src/job_agent/tools/search_scrape.py` & `compensation.py` | Portal/ATS scrapers, company resolver, 24h/role/exp/location/INR-USD filters |
+| `src/job_agent/tools/{contact_research_tool,draft_tool,requirement_analyzer}.py` | Hiring contact lookup, role-tailored drafts, JD skill & tool capability gap specs |
+| `src/job_agent/tools/{sheets_tool,telegram_tool,gmail_tool,application_tool,quota_monitor}.py` | Two-way Sheet sync + NL editor, Telegram bot, Gmail OAuth, gated applier, reminders |
+| `src/job_agent/agent/{graph.py,tool_registry.py}` | LangGraph workflows, cycle budgets, `@tool` bindings |
+| `src/job_agent/{main.py,cli.py}` & `dashboard/index.html` | FastAPI endpoints, APScheduler routines, Typer CLI, 6-view dark UI |
+| `user_data.example/` & `tests/` | Template schemas (fallback when `user_data/` absent) & 31 `pytest` tests |
 
-`JobAgentOrchestrator` coordinates two LangGraph workflows backed by `GeminiClient` (`src/job_agent/llm.py`), `JobDatabase` (`src/job_agent/db.py`), and `QuotaMonitor` (`src/job_agent/tools/quota_monitor.py`):
-
-### A. Scheduled Discovery Pipeline (`DiscoveryState`)
-Runs on a configurable interval (`SEARCH_INTERVAL_MINUTES=30`) via `APScheduler`, or on demand (`job-agent search-once`, Telegram `/search_now`, or Dashboard **Run Search Now**):
-
-```text
-scrape_sources ──▶ filter_and_deduplicate ──▶ analyze_and_draft ──▶ publish_to_sheet_and_telegram ──▶ audit_capability_gaps ──▶ END
-```
-
-1. **`scrape_sources`**: Runs enabled connectors concurrently in `MultiSourceJobScraper.search_all()` (`company_watchlist` ATS APIs + HTML pages, `linkedin`, `indeed`, `naukri`, `hirist`, `wellfound`, and `web_discovery` via `ddgs` + Gemini Google Search Grounding). Resolves actual hiring company names rather than job-board wrappers.
-2. **`filter_and_deduplicate`**: Computes deterministic `job_id = sha256(company|title|url)[:14]`, drops previously stored/seen jobs, rejects `/go/v1/` cloaked links, and applies configurable 24h recency, role, experience bounds, location/remote rules, and INR/USD monthly compensation thresholds (`src/job_agent/tools/compensation.py`).
-3. **`analyze_and_draft`**:
-   - First scores every filtered job **deterministically** (zero LLM calls) so the highest-fit opportunities are prioritized first.
-   - Enriches up to `MAX_LLM_ENRICHMENTS_PER_CYCLE` (default `3`) jobs within `MAX_LLM_CALLS_PER_CYCLE` (default `10`) using `ToolRequirementAnalyzer.analyze_skill_gap`, `ContactResearchTool.research_for_job`, and `ApplicationDraftTool.draft_for_job`.
-   - Falls back cleanly to deterministic scoring/templated drafts if the daily Gemini budget is exhausted or `GEMINI_API_KEY` is unset.
-4. **`publish_to_sheet_and_telegram`**: Upserts enriched `JobRecord` entries into PostgreSQL, appends rows to Google Sheets, and sends inline approval cards (`View`, `Confirm`, `Skip`, `Regenerate`) to Telegram.
-5. **`audit_capability_gaps`**: Audits recent `scrape_failures` and manual-action bottlenecks via `ToolRequirementAnalyzer.analyze_agent_capability_gaps()` and exports specs to `user_data/data/capability_gaps.json`.
-
-### B. Interactive ReAct Agent (`ChatAgentState`)
-Powers `job-agent chat "..."`, `POST /agent/ask`, and the Dashboard **Agent Studio**:
-
-```text
-agent (Gemini + bound tools) ◀──▶ tools (ToolNode) ──▶ END
-```
-
-Uses `build_langchain_tools(self.toolbox)` with `SlidingWindowRateLimiter`, per-request timeouts (`LLM_TIMEOUT_SECONDS`), and daily budget checks (`QuotaMonitor`).
-
----
-
-## 2. Registered Agent Tools (`src/job_agent/agent/tool_registry.py`)
-
-| Tool Name | Underlying Module | Responsibility |
-| :--- | :--- | :--- |
-| `search_jobs_tool` | `tools/search_scrape.py` | Multi-platform, ATS watchlist, and web-search job discovery |
-| `research_company_contacts_tool` | `tools/contact_research_tool.py` | Finds public recruiters, leads, and executives for tailored outreach |
-| `list_jobs_in_sheet_tool` | `tools/sheets_tool.py` | Appends pending/tracked jobs to Google Sheets |
-| `sync_db_to_sheet_tool` | `tools/sheets_tool.py` | Full sync from PostgreSQL into Google Sheets |
-| `edit_google_sheet_tool` | `tools/sheets_tool.py` | Natural-language Sheet column/cell/highlight editor (`user_data/sheet_layout.yaml`) |
-| `poll_sheet_confirmations_tool` | `tools/sheets_tool.py` | Two-way Sheet ⇄ DB sync (`Confirmed`, `Manual Status`, inline edits, manual rows) |
-| `send_telegram_notification_tool` | `tools/telegram_tool.py` | Sends interactive Telegram approval card for a tracked `job_id` |
-| `apply_to_confirmed_job_tool` | `tools/application_tool.py` | Confirmation-gated executor (Gmail OAuth API or `MANUAL_LINK` fallback) |
-| `analyze_new_tool_requirements_tool` | `tools/requirement_analyzer.py` | Turns repeated scrape/apply failures into capability-gap specs |
-| `analyze_skill_gap_tool` | `tools/requirement_analyzer.py` | Compares a tracked `job_id` JD against the candidate resume & profile |
-
----
-
-## 3. Core Engineering Invariants
-
-1. **Human-in-the-Loop Safety Gate**:
-   - `apply_to_confirmed_job_tool` and `JobApplicationTool.apply()` must **never** send emails or apply unless `job.confirmed` is explicitly true (when `REQUIRE_EXPLICIT_CONFIRMATION=true`) and `AUTO_APPLY_ENABLED=true`.
-   - `AUTO_APPLY_ENABLED` defaults to `false` so drafts are always prepared for manual review first.
-2. **Strict `user_data/` Isolation**:
-   - Never hardcode personal names, resumes, emails, API keys, cities, experience ranges, or company lists inside `src/` or `tests/`.
-   - All user configuration, resumes, credentials, logs, runtime JSON exports, and Sheet layouts belong inside `user_data/` (resolved via `Settings` and `load_yaml_config` in `src/job_agent/config.py`), with reusable templates in `user_data.example/`.
-   - Never read, print, or commit `.env` or `user_data/`.
-3. **Excluded Scope (Browser Automation)**:
-   - Automated browser/Playwright portal form-filling is excluded from this public repository (see `CONTRIBUTING.md`). Do not add `playwright` dependencies or browser-bypass modules to `src/`.
-4. **Quota & Resilience Discipline (`src/job_agent/resilience.py`)**:
-   - All outbound HTTP/LLM calls should go through `run_with_retry_and_timeout(...)` with explicit timeouts.
-   - Gemini rate limits (`15 RPM`, `250K TPM`, `500 RPD` free tier resetting at midnight `America/Los_Angeles`) are protected by `SlidingWindowRateLimiter`; RPM `429` errors honor server `retryDelay` and re-acquire limiter slots, while daily `RPD` exhaustion aborts retries immediately to avoid wasted quota.
-5. **PostgreSQL vs. Google Sheets Split**:
-   - PostgreSQL (`src/job_agent/db.py`) is the single system of record (`jobs`, `scrape_failures`, `capability_gaps`, `api_usage_daily`). Google Sheets is the interactive human review interface synchronized two-way.
-
----
+## 3. Hard Invariants
+1. **Confirmation Gate:** Never send emails or apply unless `job.confirmed` is true (with `REQUIRE_EXPLICIT_CONFIRMATION=true`) and `AUTO_APPLY_ENABLED=true` (`false` by default).
+2. **Privacy Isolation:** Never hardcode personal data, cities, resumes, keys, or prompts in `src/`/`tests/`; never read, log, or commit `.env` or `user_data/`.
+3. **Excluded Scope:** Browser automation / Playwright portal submission is excluded from this public repo ([CONTRIBUTING.md](CONTRIBUTING.md)).
+4. **Quota & Timeout Safety:** Wrap outbound calls in `run_with_retry_and_timeout`; honor server `retryDelay` on RPM `429`s and abort retries immediately on daily `RPD` exhaustion (`America/Los_Angeles` reset).
+5. **Security Guards:** Keep Telegram `chat_id` verification, Sheet formula escaping (`=`, `+`, `-`, `@`), FastAPI Pydantic/path bounds, security headers, and `data-*` XSS-safe DOM bindings intact.
 
 ## 4. Verification Commands
-
-Run these checks before opening any Pull Request:
-
 ```bash
-# 1. Bytecode syntax check
 .venv/bin/python -m compileall -q src tests
-
-# 2. Full unit & integration suite (local + simulated fresh clone without user_data/)
-.venv/bin/pytest -v
-USER_DATA_DIR=/tmp/job_agent_fresh_check .venv/bin/pytest -v
-
-# 3. Validate Docker Compose configuration against .env.example
+.venv/bin/pytest -q
+USER_DATA_DIR=/tmp/job_agent_fresh_check .venv/bin/pytest -q
 docker compose --env-file .env.example config -q
 ```

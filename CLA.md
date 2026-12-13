@@ -1,6 +1,6 @@
 # Contributor License Agreement (CLA)
 
-Thank you for your interest in contributing to **JobSR** (the **"Project"**), originally authored and maintained by **Sarang Ahlawat** (the **"Maintainer"**).
+Thank you for your interest in contributing to **Rolvez** (the **"Project"**), originally authored and maintained by **Sarang Ahlawat** (the **"Maintainer"**).
 
 To clarify the intellectual property rights granted with your contributions and to enable the Project to remain publicly available under the **GNU Affero General Public License v3.0 (`AGPL-3.0-or-later`)** while preserving the Maintainer's ability to commercialize and create proprietary/closed-source editions, please read and accept this Contributor License Agreement (**"Agreement"**).
 

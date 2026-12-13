@@ -15,7 +15,7 @@ from job_agent.agent.graph import JobAgentOrchestrator
 from job_agent.config import get_settings
 from job_agent.logging_config import setup_logging
 
-app = typer.Typer(help="AI Job Search & Application Agent CLI")
+app = typer.Typer(help="Rolvez - AI Job Search & Outreach Agent CLI")
 console = Console()
 
 

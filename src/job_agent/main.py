@@ -181,7 +181,7 @@ async def lifespan(_app: FastAPI):
         await orchestrator.db.dispose()
 
 
-app = FastAPI(title="AI Job Search & Application Agent", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Rolvez - AI Job Search & Outreach Agent", version="0.1.0", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -502,7 +502,7 @@ async def get_tools_catalog():
                 "module": "src/job_agent/tools/gmail_tool.py",
                 "status": "Authorized" if orchestrator.gmail.is_authorized else "Needs auth-gmail",
                 "usage_stat": f"{usage_by_provider.get('gmail', 0)} emails sent today",
-                "example": ".venv/bin/job-agent auth-gmail",
+                "example": ".venv/bin/rolvez auth-gmail",
             },
             {
                 "name": "QuotaMonitor & SlidingWindowRateLimiter",

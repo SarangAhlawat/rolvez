@@ -152,7 +152,7 @@ class GoogleSheetsTool:
             sh = gc.open_by_key(self._sheet_id)
         else:
             try:
-                sh = gc.create("AI Job & Internship Agent Tracker")
+                sh = gc.create("Rolvez - AI Job & Outreach Tracker")
             except APIError as exc:
                 if "storage quota" in str(exc).lower() or "403" in str(exc):
                     sa_email = ""
@@ -167,7 +167,7 @@ class GoogleSheetsTool:
                         "  1. Open https://sheets.new in your browser to create an empty Google Sheet.\n"
                         f"  2. Click Share -> add `{sa_email or 'the client_email in google_service_account.json'}` as Editor.\n"
                         "  3. Copy the Sheet ID from the URL into GOOGLE_SHEET_ID in `.env`.\n"
-                        "  4. Re-run `.venv/bin/job-agent init-sheet`."
+                        "  4. Re-run `.venv/bin/rolvez init-sheet`."
                     ) from exc
                 raise
             self._sheet_id = sh.id
