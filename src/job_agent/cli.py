@@ -14,6 +14,7 @@ from rich.table import Table
 from job_agent.agent.graph import JobAgentOrchestrator
 from job_agent.config import get_settings
 from job_agent.logging_config import setup_logging
+from job_agent.setup_wizard import run_doctor, run_init_wizard
 
 app = typer.Typer(help="Rolvez - AI Job Search & Outreach Agent CLI")
 console = Console()
@@ -23,6 +24,24 @@ console = Console()
 def _init_logging() -> None:
     s = get_settings()
     setup_logging(s.log_level, s.log_file_path)
+
+
+@app.command("init")
+def init_cmd(
+    non_interactive: bool = typer.Option(False, "--non-interactive", "-y", help="Scaffold .env and user_data/ with SQLite defaults without prompts."),
+    force: bool = typer.Option(False, "--force", help="Overwrite existing .env and user_data/ template files."),
+    skip_optional: bool = typer.Option(False, "--skip-optional", help="Skip optional Google Sheets, Gmail, and Telegram prompts."),
+) -> None:
+    """Interactive first-time setup wizard for .env, user_data/, database, resume, and credentials."""
+    run_init_wizard(non_interactive=non_interactive, force=force, skip_optional=skip_optional)
+
+
+@app.command("doctor")
+def doctor_cmd() -> None:
+    """Verify .env, user_data/, database connectivity, resume, and optional integration credentials."""
+    ok, _ = run_doctor()
+    if not ok:
+        raise typer.Exit(code=1)
 
 
 @app.command()

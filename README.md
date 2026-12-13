@@ -79,30 +79,33 @@ flowchart LR
 
 ```bash
 git clone https://github.com/SarangAhlawat/rolvez.git && cd rolvez
-cp .env.example .env
-cp -r user_data.example user_data
-# Add user_data/resume.pdf, user_data/credentials/*.json, and customize user_data/*.yaml
-```
-*(See [user_data.example/README.md](user_data.example/README.md) for every customizable file.)*
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
-### 2. Choose Local Python (`.venv`) OR Docker Compose
+# Interactive 2-minute setup (scaffolds .env + user_data/, chooses SQLite or PostgreSQL,
+# and optionally auto-fills your profile & target roles from resume.pdf via Gemini)
+.venv/bin/rolvez init
+.venv/bin/rolvez doctor
+.venv/bin/rolvez run
+```
+*(With SQLite selected, the project is now running. Or manually `cp .env.example .env && cp -r user_data.example user_data` — see [user_data.example/README.md](user_data.example/README.md).)*
+
+### 2. Optional: PostgreSQL, Google Sheets, or Docker Compose
 
 <table>
 <tr>
-<th>Option A: Local Python (<code>.venv</code>)</th>
+<th>Option A: Local Python + PostgreSQL / Sheets</th>
 <th>Option B: Full Docker Stack</th>
 </tr>
 <tr>
 <td>
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
-
-# Start PostgreSQL (local or container)
+# Only needed if you chose PostgreSQL (skip if using SQLite)
 docker compose up -d postgres
 
+# Optional: if using Google Sheets
 .venv/bin/rolvez init-sheet
+
 .venv/bin/rolvez run
 ```
 
@@ -140,8 +143,10 @@ docker compose logs -f rolvez
 
 **Core Stack:** `Python 3.12` • `LangGraph` • `google-genai` (`gemini-3.5-flash-lite`) • `FastAPI` • `APScheduler` • `PostgreSQL 16` • `SQLAlchemy 2.0` • `gspread` • `python-telegram-bot` • `httpx` • `tenacity` • `Docker`
 
+**Key directories:** `src/job_agent/` (core agent, dashboard, tools) • `user_data.example/` (config & prompt templates) • `tests/` (35 automated tests) • `.github/` (CI, PR & issue templates)
+
 <details>
-<summary><strong>Click to expand full repository structure</strong></summary>
+<summary><span style="color: #58a6ff;"><strong>View full repository structure</strong></span></summary>
 
 ```text
 rolvez/
@@ -196,23 +201,26 @@ rolvez/
 
 Dashboard runs at **`http://127.0.0.1:8080/`** alongside Telegram commands (`/help`).
 
-<details>
-<summary><strong>Click to expand CLI commands, tmux background run, REST API endpoints & Telegram commands</strong></summary>
-
 ### CLI Commands
 ```bash
-.venv/bin/rolvez init-sheet          # Initialize Google Sheet headers, checkboxes & dropdowns
-.venv/bin/rolvez sync-sheet          # Sync PostgreSQL jobs to Google Sheet (--overwrite-all)
-.venv/bin/rolvez auth-gmail          # One-time Google Cloud Gmail OAuth authorization
+.venv/bin/rolvez init                # Interactive first-time setup (.env, user_data/, DB, resume)
+.venv/bin/rolvez doctor              # Verify config, database, resume & optional credentials
+.venv/bin/rolvez run                 # Start 24/7 daemon + Dashboard (http://127.0.0.1:8080)
 .venv/bin/rolvez search-once         # Run one discovery, research & drafting cycle
 .venv/bin/rolvez apply-confirmed     # Process confirmed jobs
+.venv/bin/rolvez init-sheet          # Initialize Google Sheet headers, checkboxes & dropdowns
+.venv/bin/rolvez sync-sheet          # Sync PostgreSQL/SQLite jobs to Google Sheet (--overwrite-all)
+.venv/bin/rolvez auth-gmail          # One-time Google Cloud Gmail OAuth authorization
 .venv/bin/rolvez analyze-gaps        # Audit scraping/apply failures for new tool specs
 .venv/bin/rolvez chat "..."          # Query the interactive LangGraph Gemini agent
-.venv/bin/rolvez run                 # Start 24/7 daemon + Dashboard (http://127.0.0.1:8080)
 ```
 
 ### Keeping Local Runs Alive in Background (`tmux`)
 ```bash
+# Install tmux if not installed:
+#   Ubuntu/Debian: sudo apt update && sudo apt install -y tmux
+#   macOS:         brew install tmux
+#   Windows:       use WSL (wsl -> sudo apt install -y tmux) or `docker compose up -d`
 tmux new -s rolvez
 cd /path/to/rolvez && .venv/bin/rolvez run
 # Detach: Ctrl+B then D | Reattach: tmux attach -t rolvez | List: tmux ls
@@ -229,8 +237,6 @@ cd /path/to/rolvez && .venv/bin/rolvez run
 ### Telegram Bot Commands
 `/start`, `/help`, `/status`, `/pending`, `/search_now`, `/poll_now`, `/timer`, `/gaps`, `/quota`
 
-</details>
-
 ---
 
 ## Testing
@@ -240,7 +246,7 @@ cd /path/to/rolvez && .venv/bin/rolvez run
 .venv/bin/pytest -v
 ```
 
-31 automated tests verify INR/USD compensation normalization, configurable experience/location/24h filters, company resolution, cloaked-URL rejection, PDF resume parsing, SQLAlchemy upserts, confirmation gating, Gmail MIME payloads, two-way Sheet ⇄ DB sync, NL Sheet persistence, `429 retryDelay` & `SlidingWindowRateLimiter`, FastAPI bounds & headers, Telegram `chat_id` authorization, timeouts, and rotating logs.
+35 automated tests verify INR/USD compensation normalization, configurable experience/location/24h filters, company resolution, cloaked-URL rejection, PDF resume parsing, SQLAlchemy upserts, confirmation gating, Gmail MIME payloads, two-way Sheet ⇄ DB sync, NL Sheet persistence, `429 retryDelay` & `SlidingWindowRateLimiter`, FastAPI bounds & headers, Telegram `chat_id` authorization, timeouts, and rotating logs.
 
 ---
 
