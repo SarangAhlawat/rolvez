@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from job_agent.config import Settings
 from job_agent.llm import GeminiClient, OllamaChatModel
-from job_agent.setup_wizard import ensure_user_data_scaffold, run_doctor
+from job_agent.setup_wizard import ensure_user_data_scaffold, run_doctor, run_init_wizard
 
 
 class _SampleSchema(BaseModel):
@@ -107,4 +107,51 @@ def test_doctor_checks_ollama_tags(tmp_path: Path) -> None:
     )
     ok, checks = run_doctor(project_root=tmp_path, settings=cfg)
     assert ok is True
+    assert any(c.name == "LLM Provider & Model" and "qwen2.5:3b" in c.detail for c in checks)
     assert any(c.name == "Ollama Local LLM" and c.status == "OK" for c in checks)
+
+
+def test_init_non_interactive_with_ollama_flags(tmp_path: Path) -> None:
+    (tmp_path / ".env.example").write_text("LLM_PROVIDER=gemini\nOLLAMA_MODEL=qwen2.5:3b\n", encoding="utf-8")
+    ex = tmp_path / "user_data.example"
+    ex.mkdir()
+    for name in ("candidate_profile.yaml", "search_preferences.yaml", "companies.yaml", "prompts.yaml"):
+        (ex / name).write_text("ok: true\n", encoding="utf-8")
+
+    run_init_wizard(
+        project_root=tmp_path,
+        non_interactive=True,
+        provider_opt="ollama",
+        model_opt="llama3.2:3b",
+    )
+    env_text = (tmp_path / ".env").read_text(encoding="utf-8")
+    assert "LLM_PROVIDER=ollama" in env_text
+    assert "OLLAMA_MODEL=llama3.2:3b" in env_text
+    assert "OLLAMA_REASONING_MODEL=llama3.2:3b" in env_text
+
+
+@respx.mock
+def test_doctor_shows_ollama_setup_steps_when_model_missing(tmp_path: Path, capsys) -> None:
+    (tmp_path / ".env.example").write_text("LLM_PROVIDER=ollama\n", encoding="utf-8")
+    ex = tmp_path / "user_data.example"
+    ex.mkdir()
+    for name in ("candidate_profile.yaml", "search_preferences.yaml", "companies.yaml", "prompts.yaml"):
+        (ex / name).write_text("ok: true\n", encoding="utf-8")
+    ensure_user_data_scaffold(project_root=tmp_path)
+
+    respx.get("http://localhost:11434/api/tags").mock(
+        return_value=httpx.Response(200, json={"models": []})
+    )
+    sqlite_path = tmp_path / "user_data" / "data" / "job_agent.db"
+    cfg = Settings(
+        _env_file=None,
+        user_data_dir=str(tmp_path / "user_data"),
+        llm_provider="ollama",
+        ollama_base_url="http://localhost:11434",
+        ollama_model="qwen2.5:3b",
+        database_url=f"sqlite+aiosqlite:///{sqlite_path}",
+    )
+    ok, _ = run_doctor(project_root=tmp_path, settings=cfg)
+    assert ok is False
+    out = capsys.readouterr().out
+    assert "ollama pull qwen2.5:3b" in out

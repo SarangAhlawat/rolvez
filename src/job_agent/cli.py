@@ -28,12 +28,22 @@ def _init_logging() -> None:
 
 @app.command("init")
 def init_cmd(
-    non_interactive: bool = typer.Option(False, "--non-interactive", "-y", help="Scaffold .env and user_data/ with SQLite defaults without prompts."),
+    non_interactive: bool = typer.Option(False, "--non-interactive", "-y", help="Scaffold .env and user_data/ with defaults without prompts."),
     force: bool = typer.Option(False, "--force", help="Overwrite existing .env and user_data/ template files."),
     skip_optional: bool = typer.Option(False, "--skip-optional", help="Skip optional Google Sheets, Gmail, and Telegram prompts."),
+    provider: str | None = typer.Option(None, "--provider", help="LLM provider: 'gemini' (default) or 'ollama'."),
+    model: str | None = typer.Option(None, "--model", help="Override LLM model (e.g. 'qwen2.5:3b' for Ollama or 'gemini-3.5-flash-lite' for Gemini)."),
+    db: str | None = typer.Option(None, "--db", help="Database backend: 'sqlite' (default) or 'postgres'."),
 ) -> None:
-    """Interactive first-time setup wizard for .env, user_data/, database, resume, and credentials."""
-    run_init_wizard(non_interactive=non_interactive, force=force, skip_optional=skip_optional)
+    """Interactive first-time setup wizard for .env, user_data/, LLM provider, database, resume, and credentials."""
+    run_init_wizard(
+        non_interactive=non_interactive,
+        force=force,
+        skip_optional=skip_optional,
+        provider_opt=provider,
+        model_opt=model,
+        db_opt=db,
+    )
 
 
 @app.command("doctor")
