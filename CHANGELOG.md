@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **First-Time Setup Wizard & Preflight (`rolvez init`, `rolvez doctor`, `src/job_agent/setup_wizard.py`)**: Interactive workspace scaffolding, SQLite/PostgreSQL selection, AI resume auto-fill, configuration review/edit loop, optional `.env` preview, `--provider`/`--model`/`--db` CLI flags, and Ollama/Gemini/DB health checks.
+- **Local LLM Support via Ollama (`src/job_agent/llm.py`, `dashboard/index.html`)**: Added `LLM_PROVIDER=ollama` (`qwen2.5:3b` default for 8 GB RAM laptops) with tool-calling `OllamaChatModel`, DuckDuckGo web search fallback, and active provider/model + SQLite status indicators in the dashboard.
 - **GitHub Collaboration Templates (`.github/`)**: Added `PULL_REQUEST_TEMPLATE.md` (with concise CLA acceptance checklist), structured `ISSUE_TEMPLATE/` forms (`bug_report.yml`, `feature_request.yml`, `config.yml`), and `CODEOWNERS`.
 
 ## [0.1.0] - 2026-12-13

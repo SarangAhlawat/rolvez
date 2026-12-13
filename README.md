@@ -32,7 +32,7 @@ Finding genuine fresher and early-career AI/Python roles meant checking five job
 | :--- | :--- |
 | **Job Seekers & Early-Career Engineers** | Drop your resume and targets into `user_data/` once. Stop refreshing five portals daily — get pre-scored, noise-filtered leads with researched hiring contacts and ready-to-review drafts. |
 | **Engineering Teams & Recruiters** | Production-minded agentic architecture: deterministic pre-scoring before LLM spend, Gemini free-tier `RPM`/`TPM`/`RPD` pacing, two-way PostgreSQL ⇄ Sheets sync, hardened API/bot boundaries, and Docker + CI. |
-| **Open-Source Contributors** | Clean modular tools, zero hardcoded personal state (`user_data.example/` fallback), an ultra-light [AGENT.md](AGENT.md) context map, and a 31-test automated suite. |
+| **Open-Source Contributors** | Clean modular tools, zero hardcoded personal state (`user_data.example/` fallback), an ultra-light [AGENT.md](AGENT.md) context map, and a 40-test automated suite. |
 
 ---
 
@@ -167,7 +167,7 @@ docker compose logs -f rolvez
 
 **Core Stack:** `Python 3.12` • `LangGraph` • `google-genai` (`gemini-3.5-flash-lite`) • `FastAPI` • `APScheduler` • `PostgreSQL 16` • `SQLAlchemy 2.0` • `gspread` • `python-telegram-bot` • `httpx` • `tenacity` • `Docker`
 
-**Key directories:** `src/job_agent/` (core agent, dashboard, tools) • `user_data.example/` (config & prompt templates) • `tests/` (35 automated tests) • `.github/` (CI, PR & issue templates)
+**Key directories:** `src/job_agent/` (core agent, dashboard, tools) • `user_data.example/` (config & prompt templates) • `tests/` (40 automated tests) • `.github/` (CI, PR & issue templates)
 
 <details>
 <summary><span style="color: #58a6ff;"><strong>View full repository structure</strong></span></summary>
@@ -209,12 +209,13 @@ rolvez/
 │   ├── tools/                     # Scrapers, filters, contact research, drafting, Sheets, Gmail, Telegram, quota monitor
 │   ├── config.py                  # Pydantic Settings (.env + YAML loader)
 │   ├── db.py                      # Async SQLAlchemy 2.0 ORM models & repository
-│   ├── llm.py                     # Gemini SDK client with RPM/TPM limiter & quota hooks
+│   ├── llm.py                     # Unified LLM client (Google Gemini SDK & local Ollama `/api/chat`)
 │   ├── resilience.py              # Sliding-window RPM/TPM limiter, retryDelay & timeouts
 │   ├── logging_config.py          # Console + rotating file logger
+│   ├── setup_wizard.py            # First-time setup wizard (`init`) & preflight checks (`doctor`)
 │   ├── main.py                    # FastAPI app, scheduler lifespan & REST routes
 │   └── cli.py                     # Typer CLI commands
-└── tests/                         # Automated unit & integration tests (31 tests)
+└── tests/                         # Automated unit & integration tests (40 tests)
 ```
 
 </details>
@@ -227,8 +228,8 @@ Dashboard runs at **`http://127.0.0.1:8080/`** alongside Telegram commands (`/he
 
 ### CLI Commands
 ```bash
-.venv/bin/rolvez init                # Interactive first-time setup (.env, user_data/, DB, resume)
-.venv/bin/rolvez doctor              # Verify config, database, resume & optional credentials
+.venv/bin/rolvez init                # Interactive setup (--provider, --model, --db, -y, config review & .env preview)
+.venv/bin/rolvez doctor              # Verify config, database, resume, LLM/Ollama & optional credentials
 .venv/bin/rolvez run                 # Start 24/7 daemon + Dashboard (http://127.0.0.1:8080)
 .venv/bin/rolvez search-once         # Run one discovery, research & drafting cycle
 .venv/bin/rolvez apply-confirmed     # Process confirmed jobs
@@ -270,7 +271,7 @@ cd /path/to/rolvez && .venv/bin/rolvez run
 .venv/bin/pytest -v
 ```
 
-35 automated tests verify INR/USD compensation normalization, configurable experience/location/24h filters, company resolution, cloaked-URL rejection, PDF resume parsing, SQLAlchemy upserts, confirmation gating, Gmail MIME payloads, two-way Sheet ⇄ DB sync, NL Sheet persistence, `429 retryDelay` & `SlidingWindowRateLimiter`, FastAPI bounds & headers, Telegram `chat_id` authorization, timeouts, and rotating logs.
+40 automated tests verify INR/USD compensation normalization, configurable experience/location/24h filters, company resolution, cloaked-URL rejection, PDF resume parsing, SQLAlchemy upserts, confirmation gating, Gmail MIME payloads, two-way Sheet ⇄ DB sync, NL Sheet persistence, Ollama local LLM & tool-calling, `rolvez init`/`doctor` onboarding, `429 retryDelay` & `SlidingWindowRateLimiter`, FastAPI bounds & headers, Telegram `chat_id` authorization, timeouts, and rotating logs.
 
 ---
 

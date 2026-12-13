@@ -13,13 +13,13 @@ Self-hosted autonomous AI job-search & outreach pipeline (`LangGraph`, `Google G
 | `src/job_agent/config.py` | Env settings, quota caps, or `user_data/` vs `user_data.example/` resolution |
 | `src/job_agent/models.py` | `JobRecord`, `DraftApplication`, status enums, `compute_job_id` |
 | `src/job_agent/db.py` | Async SQLAlchemy tables (`jobs`, `scrape_failures`, `capability_gaps`, `api_usage_daily`) |
-| `src/job_agent/resilience.py` & `llm.py` | `SlidingWindowRateLimiter`, quota-aware `429` retries, timeouts, Gemini SDK |
+| `src/job_agent/resilience.py` & `llm.py` | `SlidingWindowRateLimiter`, quota-aware `429` retries, timeouts, Gemini & Ollama clients |
 | `src/job_agent/tools/search_scrape.py` & `compensation.py` | Portal/ATS scrapers, company resolver, 24h/role/exp/location/INR-USD filters |
 | `src/job_agent/tools/{contact_research_tool,draft_tool,requirement_analyzer}.py` | Hiring contact lookup, role-tailored drafts, JD skill & tool capability gap specs |
 | `src/job_agent/tools/{sheets_tool,telegram_tool,gmail_tool,application_tool,quota_monitor}.py` | Two-way Sheet sync + NL editor, Telegram bot, Gmail OAuth, gated applier, reminders |
 | `src/job_agent/agent/{graph.py,tool_registry.py}` | LangGraph workflows, cycle budgets, `@tool` bindings |
-| `src/job_agent/{main.py,cli.py}` & `dashboard/index.html` | FastAPI endpoints, APScheduler routines, Typer CLI, 6-view dark UI |
-| `user_data.example/` & `tests/` | Template schemas (fallback when `user_data/` absent) & 31 `pytest` tests |
+| `src/job_agent/{main.py,cli.py,setup_wizard.py}` & `dashboard/index.html` | FastAPI endpoints, APScheduler, Typer CLI (`init`/`doctor`), 6-view UI |
+| `user_data.example/` & `tests/` | Template schemas (fallback when `user_data/` absent) & 40 `pytest` tests |
 
 ## 3. Hard Invariants
 1. **Confirmation Gate:** Never send emails or apply unless `job.confirmed` is true (with `REQUIRE_EXPLICIT_CONFIRMATION=true`) and `AUTO_APPLY_ENABLED=true` (`false` by default).
