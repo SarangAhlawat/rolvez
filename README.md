@@ -75,6 +75,12 @@ flowchart LR
 
 ## Quick Start
 
+**Prerequisites:**
+- **Python 3.11+** (or Docker + Docker Compose)
+- **Gemini API Key** — free key from [Google AI Studio](https://aistudio.google.com/apikey)
+- **Your `resume.pdf`** + basic profile details (name, email, target roles, preferred locations - auto-filled from your resume during `rolvez init` or fill manually if no resume)
+- *Optional:* Google Sheets Service Account JSON, Gmail OAuth Client JSON, or Telegram Bot token as needed (all skippable; SQLite works out of the box)
+
 ### 1. Clone & Initialize Your `user_data/` Space
 
 ```bash
