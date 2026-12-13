@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import httpx
 import typer
 import yaml
 from rich.console import Console
@@ -124,11 +125,15 @@ def update_env_file(env_path: Path, updates: dict[str, str]) -> None:
 
 def extract_profile_from_resume(
     resume_path: Path,
-    api_key: str,
+    api_key: str = "",
     model: str = "gemini-3.5-flash-lite",
+    provider: str = "gemini",
+    ollama_base_url: str = "http://localhost:11434",
 ) -> dict[str, Any] | None:
-    """Use Gemini to extract candidate profile and target role suggestions from a PDF resume."""
-    if not resume_path.exists() or is_placeholder(api_key):
+    """Extract candidate profile and target role suggestions from a PDF resume via Gemini or Ollama."""
+    if not resume_path.exists():
+        return None
+    if provider != "ollama" and is_placeholder(api_key):
         return None
     pdf_data = extract_pdf_resume(resume_path)
     raw_text = (pdf_data.get("raw_text") or "").strip()
@@ -147,26 +152,57 @@ def extract_profile_from_resume(
     )
 
     try:
-        from google import genai
-        from google.genai import types
+        if provider == "ollama":
+            url = f"{ollama_base_url.rstrip('/')}/api/chat"
+            payload = {
+                "model": model,
+                "messages": [{"role": "user", "content": prompt}],
+                "stream": False,
+                "format": "json",
+                "options": {"temperature": 0.1},
+            }
+            with httpx.Client(timeout=90.0) as client:
+                resp = client.post(url, json=payload)
+                resp.raise_for_status()
+                text_out = ((resp.json().get("message") or {}).get("content") or "").strip()
+        else:
+            from google import genai
+            from google.genai import types
 
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
-            model=model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.1,
-            ),
-        )
-        text_out = (response.text or "").strip()
+            client = genai.Client(api_key=api_key)
+            response = client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.1,
+                ),
+            )
+            text_out = (response.text or "").strip()
         if not text_out:
             return None
         parsed = json.loads(text_out)
         return parsed if isinstance(parsed, dict) else None
     except Exception as exc:  # pragma: no cover - network/SDK failure falls back cleanly
-        logger.warning("Resume auto-fill via Gemini failed: %s", exc)
+        logger.warning("Resume auto-fill via %s failed: %s", provider, exc)
         return None
+
+
+def _check_ollama(base_url: str, model: str) -> tuple[bool, str]:
+    """Verify Ollama daemon reachability and whether the configured model is pulled."""
+    url = f"{base_url.rstrip('/')}/api/tags"
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            resp = client.get(url)
+            resp.raise_for_status()
+            models = [m.get("name", "") for m in (resp.json().get("models") or [])]
+    except Exception as exc:
+        return False, f"Ollama unreachable at {base_url} ({exc}). Start with `ollama serve`."
+
+    matched = any(m == model or m.startswith(f"{model}:") or model.startswith(f"{m}:") for m in models if m)
+    if not matched:
+        return False, f"Ollama running, but `{model}` is not pulled. Run: `ollama pull {model}`"
+    return True, f"Ollama ready ({model} at {base_url})"
 
 
 def apply_profile_to_yamls(user_data_dir: Path, profile_data: dict[str, Any]) -> None:
@@ -211,6 +247,15 @@ def apply_profile_to_yamls(user_data_dir: Path, profile_data: dict[str, Any]) ->
         sp["target_roles"] = profile_data["target_roles"]
     if isinstance(profile_data.get("role_keywords"), list) and profile_data["role_keywords"]:
         sp["role_keywords"] = [str(k).lower() for k in profile_data["role_keywords"]]
+    if isinstance(profile_data.get("allowed_cities"), list) and profile_data["allowed_cities"]:
+        sp.setdefault("locations", {})
+        sp["locations"]["allowed_cities"] = [str(c).lower() for c in profile_data["allowed_cities"]]
+    if "remote_allowed" in profile_data:
+        sp.setdefault("locations", {})
+        sp["locations"]["remote_allowed"] = bool(profile_data["remote_allowed"])
+    for exp_k in ("min_experience_years", "max_experience_years", "max_job_age_hours"):
+        if profile_data.get(exp_k) is not None:
+            sp[exp_k] = int(profile_data[exp_k])
 
     sp_path.write_text(yaml.safe_dump(sp, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
@@ -266,11 +311,41 @@ def run_init_wizard(
 
     env_updates: dict[str, str] = {}
 
-    # 1. Gemini API Key
-    console.print("\n[bold]1. Gemini API Key[/bold] (get one at https://aistudio.google.com/apikey)")
-    gemini_key = typer.prompt("GEMINI_API_KEY (leave blank to configure later)", default="", show_default=False).strip()
-    if gemini_key:
-        env_updates["GEMINI_API_KEY"] = gemini_key
+    # 1. LLM Provider (Gemini or local Ollama)
+    console.print("\n[bold]1. LLM Provider[/bold]")
+    console.print("  [1] Google Gemini (Cloud API — free tier at https://aistudio.google.com/apikey)")
+    console.print("  [2] Ollama (Local offline LLM — recommended `qwen2.5:3b` for 8 GB RAM laptops)")
+    llm_choice = typer.prompt("Choose LLM provider [1/2]", default="1").strip()
+
+    provider = "gemini"
+    gemini_key = ""
+    gemini_model = "gemini-3.5-flash-lite"
+    ollama_url = "http://localhost:11434"
+    ollama_model = "qwen2.5:3b"
+
+    if llm_choice == "2":
+        provider = "ollama"
+        env_updates["LLM_PROVIDER"] = "ollama"
+        ollama_url = typer.prompt("OLLAMA_BASE_URL", default="http://localhost:11434").strip()
+        ollama_model = typer.prompt(
+            "OLLAMA_MODEL (qwen2.5:3b ~1.9 GB fits 8 GB RAM Ryzen 5 U; or llama3.2:3b / qwen2.5:1.5b)",
+            default="qwen2.5:3b",
+        ).strip()
+        ollama_reasoning = typer.prompt("OLLAMA_REASONING_MODEL", default=ollama_model).strip()
+        env_updates["OLLAMA_BASE_URL"] = ollama_url
+        env_updates["OLLAMA_MODEL"] = ollama_model
+        env_updates["OLLAMA_REASONING_MODEL"] = ollama_reasoning
+        ok_ol, msg_ol = _check_ollama(ollama_url, ollama_model)
+        console.print(f"[green]{msg_ol}[/green]" if ok_ol else f"[yellow]{msg_ol}[/yellow]")
+    else:
+        env_updates["LLM_PROVIDER"] = "gemini"
+        gemini_key = typer.prompt("GEMINI_API_KEY (leave blank to configure later)", default="", show_default=False).strip()
+        if gemini_key:
+            env_updates["GEMINI_API_KEY"] = gemini_key
+        gemini_model = typer.prompt("GEMINI_MODEL", default="gemini-3.5-flash-lite").strip()
+        gemini_reasoning = typer.prompt("GEMINI_REASONING_MODEL", default=gemini_model).strip()
+        env_updates["GEMINI_MODEL"] = gemini_model
+        env_updates["GEMINI_REASONING_MODEL"] = gemini_reasoning
 
     # 2. Database choice
     console.print("\n[bold]2. Database[/bold]")
@@ -298,22 +373,39 @@ def run_init_wizard(
     has_resume = resume_dest.exists() or _copy_if_provided(resume_input, resume_dest)
 
     extracted: dict[str, Any] | None = None
-    if has_resume and gemini_key:
-        if typer.confirm("Auto-fill candidate_profile.yaml & search_preferences.yaml from resume.pdf using Gemini?", default=True):
+    can_autofill = has_resume and ((provider == "gemini" and bool(gemini_key)) or provider == "ollama")
+    if can_autofill:
+        if typer.confirm(
+            f"Auto-fill candidate_profile.yaml & search_preferences.yaml from resume.pdf using {provider}?",
+            default=True,
+        ):
             with console.status("Extracting profile from resume.pdf..."):
-                extracted = extract_profile_from_resume(resume_dest, api_key=gemini_key)
+                extracted = extract_profile_from_resume(
+                    resume_dest,
+                    api_key=gemini_key,
+                    model=ollama_model if provider == "ollama" else gemini_model,
+                    provider=provider,
+                    ollama_base_url=ollama_url,
+                )
             if extracted:
                 apply_profile_to_yamls(user_data_dir, extracted)
                 console.print(f"[green]Auto-filled profile for:[/green] {extracted.get('name', 'Candidate')}")
             else:
                 console.print("[yellow]Could not auto-fill from resume; falling back to quick prompts.[/yellow]")
 
-    if not extracted:
-        name = typer.prompt("Your full name (Enter to skip)", default="", show_default=False).strip()
-        email = typer.prompt("Your email (Enter to skip)", default="", show_default=False).strip()
-        location = typer.prompt("Current city/country (Enter to skip)", default="", show_default=False).strip()
+    if not extracted or typer.confirm("Customize candidate profile & search filters now?", default=False):
+        name = typer.prompt("Your full name (Enter to keep default)", default="", show_default=False).strip()
+        email = typer.prompt("Your email (Enter to keep default)", default="", show_default=False).strip()
+        phone = typer.prompt("Phone number (Enter to keep default)", default="", show_default=False).strip()
+        location = typer.prompt("Current city/country (Enter to keep default)", default="", show_default=False).strip()
+        skills_raw = typer.prompt("Core skills, comma-separated (Enter to keep default)", default="", show_default=False).strip()
         roles_raw = typer.prompt(
             "Target roles, comma-separated (Enter to keep defaults)",
+            default="",
+            show_default=False,
+        ).strip()
+        cities_raw = typer.prompt(
+            "Preferred cities, comma-separated (Enter to keep defaults)",
             default="",
             show_default=False,
         ).strip()
@@ -325,20 +417,38 @@ def run_init_wizard(
             manual_data["email"] = email
             env_updates["GMAIL_SENDER_EMAIL"] = email
             env_updates["GOOGLE_SHARE_EMAIL"] = email
+        if phone:
+            manual_data["phone"] = phone
         if location:
             manual_data["current_location"] = location
+        if skills_raw:
+            manual_data["core_skills"] = [s.strip() for s in skills_raw.split(",") if s.strip()]
         if roles_raw:
             roles = [r.strip() for r in roles_raw.split(",") if r.strip()]
             manual_data["target_roles"] = roles
             manual_data["role_keywords"] = [r.lower() for r in roles]
+        if cities_raw:
+            manual_data["allowed_cities"] = [c.strip() for c in cities_raw.split(",") if c.strip()]
+        if typer.confirm("Customize experience bounds, links & remote preference?", default=False):
+            linkedin = typer.prompt("LinkedIn URL (Enter to skip)", default="", show_default=False).strip()
+            github = typer.prompt("GitHub URL (Enter to skip)", default="", show_default=False).strip()
+            portfolio = typer.prompt("Portfolio URL (Enter to skip)", default="", show_default=False).strip()
+            if any((linkedin, github, portfolio)):
+                manual_data["links"] = {
+                    k: v for k, v in (("linkedin", linkedin), ("github", github), ("portfolio", portfolio)) if v
+                }
+            manual_data["remote_allowed"] = typer.confirm("Allow remote roles?", default=True)
+            manual_data["min_experience_years"] = typer.prompt("Minimum experience years", default=0, type=int)
+            manual_data["max_experience_years"] = typer.prompt("Maximum experience years", default=2, type=int)
+            manual_data["max_job_age_hours"] = typer.prompt("Max job posting age (hours)", default=24, type=int)
         if manual_data:
             apply_profile_to_yamls(user_data_dir, manual_data)
-    else:
+    if extracted:
         if extracted.get("name"):
-            env_updates["EMAIL_FROM_NAME"] = str(extracted["name"])
+            env_updates.setdefault("EMAIL_FROM_NAME", str(extracted["name"]))
         if extracted.get("email"):
-            env_updates["GMAIL_SENDER_EMAIL"] = str(extracted["email"])
-            env_updates["GOOGLE_SHARE_EMAIL"] = str(extracted["email"])
+            env_updates.setdefault("GMAIL_SENDER_EMAIL", str(extracted["email"]))
+            env_updates.setdefault("GOOGLE_SHARE_EMAIL", str(extracted["email"]))
 
     # 4. Optional Integrations
     if not skip_optional and typer.confirm("\nConfigure optional integrations (Google Sheets, Gmail, Telegram) now?", default=False):
@@ -348,6 +458,9 @@ def run_init_wizard(
         sheet_id = typer.prompt("Existing GOOGLE_SHEET_ID (Enter to auto-create later)", default="", show_default=False).strip()
         if sheet_id:
             env_updates["GOOGLE_SHEET_ID"] = sheet_id
+        worksheet = typer.prompt("GOOGLE_SHEET_WORKSHEET", default="Jobs").strip()
+        if worksheet:
+            env_updates["GOOGLE_SHEET_WORKSHEET"] = worksheet
 
         console.print("\n[bold]4b. Gmail OAuth[/bold] (optional)")
         gmail_path = typer.prompt("Path to gmail_oauth_client.json (Enter to skip)", default="", show_default=False)
@@ -360,6 +473,17 @@ def run_init_wizard(
             env_updates["TELEGRAM_BOT_TOKEN"] = tg_token
         if tg_chat:
             env_updates["TELEGRAM_CHAT_ID"] = tg_chat
+
+    # 5. Runtime, Safety & Server Settings (all have sensible defaults)
+    if typer.confirm("\nCustomize runtime, safety & dashboard settings (intervals, match score, host/port)?", default=False):
+        env_updates["SEARCH_INTERVAL_MINUTES"] = str(typer.prompt("SEARCH_INTERVAL_MINUTES", default=30, type=int))
+        env_updates["MIN_MATCH_SCORE"] = str(typer.prompt("MIN_MATCH_SCORE (0-100)", default=55, type=int))
+        env_updates["MAX_APPLICATIONS_PER_CYCLE"] = str(typer.prompt("MAX_APPLICATIONS_PER_CYCLE", default=10, type=int))
+        env_updates["REQUIRE_EXPLICIT_CONFIRMATION"] = "true" if typer.confirm("REQUIRE_EXPLICIT_CONFIRMATION?", default=True) else "false"
+        env_updates["AUTO_APPLY_ENABLED"] = "true" if typer.confirm("AUTO_APPLY_ENABLED?", default=False) else "false"
+        env_updates["API_HOST"] = typer.prompt("API_HOST", default="127.0.0.1").strip()
+        env_updates["API_PORT"] = str(typer.prompt("API_PORT", default=8080, type=int))
+        env_updates["LOG_LEVEL"] = typer.prompt("LOG_LEVEL", default="INFO").strip()
 
     if env_updates:
         update_env_file(env_path, env_updates)
@@ -423,15 +547,26 @@ def run_doctor(project_root: Path = PROJECT_ROOT, settings: Settings | None = No
         )
     )
 
-    gemini_ok = not is_placeholder(cfg.gemini_api_key)
-    checks.append(
-        DoctorCheck(
-            name="Gemini API Key",
-            status="OK" if gemini_ok else "FAIL",
-            detail=f"Configured ({cfg.gemini_model})" if gemini_ok else "GEMINI_API_KEY not set in .env",
-            required=True,
+    if (cfg.llm_provider or "gemini").strip().lower() == "ollama":
+        ol_ok, ol_detail = _check_ollama(cfg.ollama_base_url, cfg.ollama_model)
+        checks.append(
+            DoctorCheck(
+                name="Ollama Local LLM",
+                status="OK" if ol_ok else "FAIL",
+                detail=ol_detail,
+                required=True,
+            )
         )
-    )
+    else:
+        gemini_ok = not is_placeholder(cfg.gemini_api_key)
+        checks.append(
+            DoctorCheck(
+                name="Gemini API Key",
+                status="OK" if gemini_ok else "FAIL",
+                detail=f"Configured ({cfg.gemini_model})" if gemini_ok else "GEMINI_API_KEY not set in .env (or set LLM_PROVIDER=ollama)",
+                required=True,
+            )
+        )
 
     db_ok, db_detail = asyncio.run(_check_database(cfg.database_url))
     checks.append(

@@ -77,7 +77,7 @@ flowchart LR
 
 **Prerequisites:**
 - **Python 3.11+** (or Docker + Docker Compose)
-- **Gemini API Key** — free key from [Google AI Studio](https://aistudio.google.com/apikey)
+- **Gemini API Key** (free from [Google AI Studio](https://aistudio.google.com/apikey)) **OR Local Ollama** (offline; `qwen2.5:3b` runs smoothly on an 8 GB RAM Ryzen 5 U laptop)
 - **Your `resume.pdf`** + basic profile details (name, email, target roles, preferred locations - auto-filled from your resume during `rolvez init` or fill manually if no resume)
 - *Optional:* Google Sheets Service Account JSON, Gmail OAuth Client JSON, or Telegram Bot token as needed (all skippable; SQLite works out of the box)
 
@@ -145,10 +145,21 @@ docker compose logs -f rolvez
 
 | Integration | Quick Setup | Config Target |
 | :--- | :--- | :--- |
-| **Gemini API** | Create key in [Google AI Studio](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` in `.env` |
+| **Gemini API** | Create key in [Google AI Studio](https://aistudio.google.com/apikey) | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY` in `.env` |
+| **Ollama (Local LLM)** | Install [Ollama](https://ollama.com) -> `ollama pull qwen2.5:3b` (fits 8 GB RAM) | `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b` in `.env` |
 | **Google Sheets** | Enable **Sheets** & **Drive APIs** -> download Service Account JSON -> share your sheet ([sheets.new](https://sheets.new)) as **Editor** with `client_email` | `./user_data/credentials/google_service_account.json` & `GOOGLE_SHEET_ID` in `.env` |
 | **Gmail API (OAuth 2.0)** | Enable **Gmail API** -> OAuth Consent (**External**, test user + `gmail.send`) -> **Desktop app** JSON -> `.venv/bin/rolvez auth-gmail` | `./user_data/credentials/gmail_oauth_client.json` |
 | **Telegram Bot** | Create bot via `@BotFather`, send `/start`, get numeric ID via `@userinfobot` | `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` in `.env` |
+
+> [!TIP]
+> **Running Offline with Ollama (8 GB RAM Laptop Guide):**
+> 1. Install [Ollama](https://ollama.com) and pull a 3B quantized model (`~1.9 GB`, leaves plenty of RAM on an 8 GB Ryzen 5 U laptop):
+>    ```bash
+>    ollama pull qwen2.5:3b
+>    ```
+>    *(Alternatives: `llama3.2:3b` (`~2.0 GB`), or `qwen2.5:1.5b` (`~1.0 GB`) if free RAM is tight. Avoid 7B/8B models on 8 GB RAM to prevent swapping.)*
+> 2. Select **Ollama** during `.venv/bin/rolvez init` (or set `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b` in `.env`).
+> 3. Web discovery automatically uses DuckDuckGo (`ddgs`) instead of Gemini Google Search Grounding.
 
 ---
 
