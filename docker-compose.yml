@@ -28,7 +28,8 @@ services:
       postgres:
         condition: service_healthy
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql+asyncpg://postgres:postgres@postgres:5432/job_agent}
       USER_DATA_DIR: /app/user_data
