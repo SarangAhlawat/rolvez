@@ -32,6 +32,23 @@ def run() -> None:
     uvicorn.run("job_agent.main:app", host=settings.api_host, port=settings.api_port, reload=False)
 
 
+@app.command()
+def migrate() -> None:
+    """Run Alembic database migrations (upgrade schema to head)."""
+
+    async def _run() -> None:
+        from job_agent.db import JobDatabase
+
+        db = JobDatabase(get_settings().database_url)
+        try:
+            await db.init()
+        finally:
+            await db.dispose()
+        console.print("[bold green]Database migrated to head.[/bold green]")
+
+    asyncio.run(_run())
+
+
 @app.command("search-once")
 def search_once(platform: list[str] = typer.Option(None, "--platform", "-p")) -> None:
     """Run one discovery, filtering, skill-gap, drafting, Sheet & Telegram cycle immediately."""

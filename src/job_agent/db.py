@@ -1,4 +1,9 @@
-"""Async SQLAlchemy 2.0 persistence layer targeting PostgreSQL (with SQLite support for isolated tests)."""
+"""Async SQLAlchemy 2.0 persistence layer targeting PostgreSQL (with SQLite support for isolated tests).
+
+Schema creation and upgrades are handled by Alembic migrations under
+``job_agent/migrations``; ``JobDatabase.init()`` upgrades the database to
+head (idempotently) instead of calling ``Base.metadata.create_all``.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, JSON, String, Text, select, text
+from sqlalchemy import Boolean, Date, DateTime, Integer, JSON, String, Text, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -110,23 +115,29 @@ class JobDatabase:
         )
 
     async def init(self) -> None:
+        """Upgrade the schema to the latest Alembic revision (idempotent).
+
+        Runs every pending migration on the existing async connection, so
+        fresh databases get the full schema and pre-Alembic databases (created
+        by the old ``create_all`` + inline ``ALTER TABLE`` path) are upgraded
+        in place without losing data. Calling ``init()`` again is a no-op
+        once at head.
+        """
+        from alembic import command
+        from alembic.config import Config
+
+        alembic_config = Config()
+        alembic_config.set_main_option(
+            "script_location", str(Path(__file__).resolve().parent / "migrations")
+        )
+        alembic_config.attributes["database_url"] = self.database_url
+
+        def _upgrade(sync_connection) -> None:
+            alembic_config.attributes["connection"] = sync_connection
+            command.upgrade(alembic_config, "head")
+
         async with self.engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-            # Safe idempotent migration for existing databases
-            try:
-                if self.engine.dialect.name == "postgresql":
-                    await conn.execute(
-                        text("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS manual_status VARCHAR(64) NOT NULL DEFAULT ''")
-                    )
-                else:
-                    cols = (await conn.execute(text("PRAGMA table_info(jobs)"))).fetchall()
-                    col_names = {c[1] for c in cols}
-                    if "manual_status" not in col_names:
-                        await conn.execute(
-                            text("ALTER TABLE jobs ADD COLUMN manual_status VARCHAR(64) NOT NULL DEFAULT ''")
-                        )
-            except Exception:
-                pass
+            await conn.run_sync(_upgrade)
 
     async def dispose(self) -> None:
         await self.engine.dispose()

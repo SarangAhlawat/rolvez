@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Alembic database migrations (`alembic.ini`, `src/job_agent/migrations/`): `JobDatabase.init()` now upgrades the schema to head instead of `Base.metadata.create_all` plus an inline `ALTER TABLE` for `manual_status`. The initial revision creates the `jobs`, `scrape_failures`, `capability_gaps`, and `api_usage_daily` tables and upgrades pre-Alembic databases in place. Run manually with `rolvez migrate` or `alembic upgrade head`.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

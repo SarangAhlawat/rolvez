@@ -176,6 +176,7 @@ rolvez/
 │   ├── tools/                     # Scrapers, filters, contact research, drafting, Sheets, Gmail, Telegram, quota monitor
 │   ├── config.py                  # Pydantic Settings (.env + YAML loader)
 │   ├── db.py                      # Async SQLAlchemy 2.0 ORM models & repository
+│   ├── migrations/                # Alembic env, script template & versioned migrations
 │   ├── llm.py                     # Gemini SDK client with RPM/TPM limiter & quota hooks
 │   ├── resilience.py              # Sliding-window RPM/TPM limiter, retryDelay & timeouts
 │   ├── logging_config.py          # Console + rotating file logger
@@ -197,6 +198,7 @@ Dashboard runs at **`http://127.0.0.1:8080/`** alongside Telegram commands (`/he
 
 ### CLI Commands
 ```bash
+.venv/bin/rolvez migrate             # Run Alembic migrations (upgrade DB schema to head)
 .venv/bin/rolvez init-sheet          # Initialize Google Sheet headers, checkboxes & dropdowns
 .venv/bin/rolvez sync-sheet          # Sync PostgreSQL jobs to Google Sheet (--overwrite-all)
 .venv/bin/rolvez auth-gmail          # One-time Google Cloud Gmail OAuth authorization
@@ -226,6 +228,12 @@ cd /path/to/rolvez && .venv/bin/rolvez run
 `/start`, `/help`, `/status`, `/pending`, `/search_now`, `/poll_now`, `/timer`, `/gaps`, `/quota`
 
 </details>
+
+---
+
+## Database Migrations
+
+Schema upgrades are managed with [Alembic](https://alembic.sqlalchemy.org/) (`alembic>=1.13` in `pyproject.toml`, scripts in `src/job_agent/migrations/`, config in `alembic.ini`). `JobDatabase.init()` runs `alembic upgrade head` on startup, so fresh databases get the full schema and existing databases are upgraded in place. Databases created before Alembic (via `create_all` plus the old inline `manual_status` column check) are upgraded by the initial revision without losing rows. Run migrations manually with `.venv/bin/rolvez migrate` or `alembic upgrade head` (uses `DATABASE_URL` from `.env`). To add a schema change: edit the models in `src/job_agent/db.py`, run `alembic revision --autogenerate -m "describe change"`, review the generated script in `src/job_agent/migrations/versions/`, and test with `alembic upgrade head` / `alembic downgrade -1`.
 
 ---
 
