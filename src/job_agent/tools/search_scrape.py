@@ -69,7 +69,7 @@ def extract_company_from_url_or_title(url: str, title: str, fallback_company: st
     parsed = urlparse(url or "")
     netloc = parsed.netloc.lower().replace("www.", "")
     path_parts = [p for p in parsed.path.split("/") if p]
-    if netloc in ("boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com") and path_parts:
+    if netloc in ("boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com", "jobs.smartrecruiters.com") and path_parts:
         slug = path_parts[0].replace("-", " ").replace("_", " ").strip()
         if slug and slug.lower() not in ("jobs", "job", "apply"):
             comp = slug.title()
@@ -109,7 +109,7 @@ def extract_contacts(text: str) -> tuple[str, str]:
 
 
 class MultiSourceJobScraper:
-    """Scrapes LinkedIn, Indeed, Naukri, Hirist, Wellfound, company watchlists, and web search."""
+    """Scrapes LinkedIn, Indeed, Naukri, Hirist, Wellfound, Instahyre, company watchlists, and web search."""
 
     def __init__(
         self,
@@ -141,6 +141,8 @@ class MultiSourceJobScraper:
             named_tasks.append(("hirist", self.scrape_hirist(queries)))
         if "wellfound" in enabled:
             named_tasks.append(("wellfound", self.scrape_wellfound(queries)))
+        if "instahyre" in enabled:
+            named_tasks.append(("instahyre", self.scrape_instahyre(queries)))
         if "web_discovery" in enabled:
             named_tasks.append(("web_discovery", self.discover_via_web_search(queries)))
 
@@ -200,6 +202,10 @@ class MultiSourceJobScraper:
                         out.extend(await self._scrape_lever(client, name, url))
                     elif ctype == "ashby":
                         out.extend(await self._scrape_ashby(client, name, url))
+                    elif ctype == "workday":
+                        out.extend(await self._scrape_workday(client, name, url))
+                    elif ctype == "smartrecruiters":
+                        out.extend(await self._scrape_smartrecruiters(client, name, url))
                     else:
                         out.extend(await self._scrape_generic_career_page(client, name, url))
                 except Exception as exc:
@@ -278,6 +284,125 @@ class MultiSourceJobScraper:
                     recruiter_linkedin=linkedin,
                 )
             )
+        return postings
+
+    async def _scrape_workday(self, client: httpx.AsyncClient, company: str, board_url: str) -> list[RawJobPosting]:
+        """Workday public CXS jobs API: POST {origin}/wday/cxs/{tenant}/{site}/jobs."""
+        parsed = urlparse(board_url)
+        host = parsed.netloc.lower().replace("www.", "")
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        parts = [p for p in parsed.path.split("/") if p]
+        if "recruiting" in parts:
+            idx = parts.index("recruiting")
+            tenant = parts[idx + 1] if len(parts) > idx + 1 else host.split(".")[0]
+            site = parts[idx + 2] if len(parts) > idx + 2 else "careers"
+        else:
+            tenant = host.split(".")[0]
+            site = parts[0] if parts else "careers"
+        api_url = f"{origin}/wday/cxs/{tenant}/{site}/jobs"
+
+        async def _search() -> httpx.Response:
+            resp = await client.post(api_url, json={"limit": 20, "offset": 0, "searchText": ""})
+            resp.raise_for_status()
+            return resp
+
+        resp = await run_with_retry_and_timeout(
+            _search,
+            timeout_seconds=self.settings.http_timeout_seconds,
+            max_attempts=self.settings.retry_max_attempts,
+            operation_name=f"http_post(workday:{tenant})",
+        )
+        data = resp.json()
+        postings: list[RawJobPosting] = []
+        for j in (data.get("jobPostings") or [])[:20]:
+            external_path = j.get("externalPath") or ""
+            job_url = urljoin(origin, external_path) if external_path else board_url
+            location = j.get("location") or "Unspecified"
+            if j.get("secondaryLocations"):
+                extras = ", ".join((sl.get("location") or "") for sl in j.get("secondaryLocations") if sl.get("location"))
+                if extras:
+                    location = f"{location}; {extras}"
+            bullets = j.get("bulletFields") or []
+            desc = " | ".join(str(b) for b in bullets) if isinstance(bullets, list) else str(bullets)
+            posted = str(j.get("postedOn") or "Recently")
+            postings.append(
+                RawJobPosting(
+                    company=company,
+                    title=j.get("title", ""),
+                    url=job_url,
+                    platform="company_workday",
+                    location=location,
+                    posted_time=posted,
+                    description=desc,
+                )
+            )
+
+        # Enrich the most recent postings with full descriptions from the job detail API
+        async def _enrich(posting: RawJobPosting) -> None:
+            detail_path = urlparse(posting.url).path
+            detail_url = f"{origin}/wday/cxs/{tenant}/{site}{detail_path}"
+            try:
+                detail = await self._http_get_with_retry(client, detail_url, f"workday-detail:{tenant}")
+                ddata = detail.json().get("jobPostingInfo") or {}
+                text = BeautifulSoup(ddata.get("jobDescription") or "", "lxml").get_text(" ", strip=True)
+                posting.description = text[:3500]
+                email, linkedin = extract_contacts(text)
+                posting.recruiter_email = email
+                posting.recruiter_linkedin = linkedin
+                if ddata.get("postedOn"):
+                    posting.posted_time = str(ddata["postedOn"])
+            except Exception as exc:
+                logger.debug("Workday detail fetch failed for %s: %s", posting.url, exc)
+
+        await asyncio.gather(*[_enrich(p) for p in postings[:8]])
+        return postings
+
+    async def _scrape_smartrecruiters(self, client: httpx.AsyncClient, company: str, board_url: str) -> list[RawJobPosting]:
+        """SmartRecruiters public postings API: /v1/companies/{slug}/postings."""
+        slug = urlparse(board_url).path.strip("/").split("/")[0]
+        api_url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=50"
+        resp = await self._http_get_with_retry(client, api_url, f"smartrecruiters:{slug}")
+        data = resp.json()
+        postings: list[RawJobPosting] = []
+        for j in data.get("content", []):
+            loc = j.get("location") or {}
+            location = ", ".join(p for p in (loc.get("city"), loc.get("region"), loc.get("country")) if p) or "Unspecified"
+            if loc.get("remote"):
+                location = f"Remote ({location})" if location != "Unspecified" else "Remote"
+            released = str(j.get("releasedDate") or "Recently")[:10]
+            job_url = f"https://jobs.smartrecruiters.com/{slug}/{j.get('id')}"
+            postings.append(
+                RawJobPosting(
+                    company=company,
+                    title=j.get("name", ""),
+                    url=job_url,
+                    platform="company_smartrecruiters",
+                    location=location,
+                    posted_time=released,
+                )
+            )
+
+        async def _enrich(posting: RawJobPosting) -> None:
+            detail_url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings/{posting.url.rsplit('/', 1)[-1]}"
+            try:
+                detail = await self._http_get_with_retry(client, detail_url, f"smartrecruiters-detail:{slug}")
+                ddata = detail.json()
+                sections = ddata.get("jobAd", {}).get("sections") or {}
+                text = " ".join(
+                    BeautifulSoup(str(sections.get(k) or ""), "lxml").get_text(" ", strip=True)
+                    for k in ("companyDescription", "jobDescription", "qualifications", "additionalInformation")
+                ).strip()
+                posting.description = text[:3500]
+                email, linkedin = extract_contacts(text)
+                posting.recruiter_email = email
+                posting.recruiter_linkedin = linkedin
+                apply_url = ddata.get("applyUrl")
+                if apply_url:
+                    posting.raw_metadata["apply_url"] = apply_url
+            except Exception as exc:
+                logger.debug("SmartRecruiters detail fetch failed for %s: %s", posting.url, exc)
+
+        await asyncio.gather(*[_enrich(p) for p in postings[:8]])
         return postings
 
     async def _scrape_generic_career_page(
@@ -580,6 +705,60 @@ class MultiSourceJobScraper:
                     )
             except Exception as exc:
                 await self.db.record_scrape_failure("wellfound", url, str(exc))
+        return postings
+
+    # ------------------------------------------------------------------
+    # 6b. Instahyre
+    # ------------------------------------------------------------------
+    async def scrape_instahyre(self, queries: list[str]) -> list[RawJobPosting]:
+        postings: list[RawJobPosting] = []
+        prefs = load_yaml_config("search_preferences.yaml")
+        portal_urls = prefs.get("portal_urls", {}).get("instahyre", [])
+        if portal_urls:
+            urls = [str(u) for u in portal_urls]
+        else:
+            roles = prefs.get("target_roles", ["AI Engineer", "Python Backend"])[:2]
+            urls = [
+                f"https://www.instahyre.com/{r.lower().replace(' ', '-').replace('/', '-')}-jobs"
+                for r in roles
+            ]
+        seen: set[str] = set()
+        for url in urls:
+            try:
+                html = await self._fetch_portal_html(url, "instahyre")
+                if not html:
+                    continue
+                soup = BeautifulSoup(html, "lxml")
+                for a in soup.select("a[href*='job']"):
+                    href = a.get("href", "")
+                    raw_text = a.get_text(" ", strip=True)
+                    if len(raw_text) < 4 or not re.search(r"/job[s]?/", href):
+                        continue
+                    href = urljoin("https://www.instahyre.com", href).split("?")[0]
+                    if href in seen:
+                        continue
+                    seen.add(href)
+                    card = a.parent.parent if a.parent and a.parent.parent else a.parent
+                    parent_txt = card.get_text(" | ", strip=True) if card else raw_text
+                    posted_match = re.search(r"(\d+\s+(?:hour|hr|day|week|month)s?\s+ago|today|just now)", parent_txt, re.IGNORECASE)
+                    posted_str = posted_match.group(1) if posted_match else "Recently"
+                    title_part = re.split(r"\b\d+\s*-\s*\d+\s*yrs\b|\d+\s+(?:hour|hr|day|week|month)s?\s+ago", raw_text, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+                    comp_el = card.select_one("[class*='company'], [class*='employer'], [class*='org']") if card else None
+                    raw_comp = comp_el.get_text(" ", strip=True) if comp_el else ""
+                    company_name, clean_title = extract_company_from_url_or_title(href, title_part or raw_text, raw_comp)
+                    postings.append(
+                        RawJobPosting(
+                            company=company_name,
+                            title=clean_title[:160],
+                            url=href,
+                            platform="instahyre",
+                            location=self._infer_location_hint(parent_txt or raw_text),
+                            description=parent_txt[:700],
+                            posted_time=posted_str,
+                        )
+                    )
+            except Exception as exc:
+                await self.db.record_scrape_failure("instahyre", url, str(exc))
         return postings
 
     # ------------------------------------------------------------------
