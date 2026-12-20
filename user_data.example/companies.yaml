@@ -1,5 +1,5 @@
 # Configurable watchlist of target company career boards.
-# Supported types: greenhouse, lever, ashby, generic_html
+# Supported types: greenhouse, lever, ashby, workday, smartrecruiters, generic_html
 
 companies:
   - name: "Example AI Company"
@@ -9,4 +9,15 @@ companies:
   - name: "Example Greenhouse Board"
     type: "greenhouse"
     url: "https://boards.greenhouse.io/example"
+    enabled: false
+  # Workday: use the public careers board URL, e.g. https://acme.wd3.myworkdayjobs.com/AcmeCareers
+  # or https://acme.wd1.myworkdaysite.com/recruiting/acme/Careers
+  - name: "Example Workday Company"
+    type: "workday"
+    url: "https://example.wd3.myworkdayjobs.com/ExampleCareers"
+    enabled: false
+  # SmartRecruiters: use the company careers URL, e.g. https://jobs.smartrecruiters.com/ExampleCo
+  - name: "Example SmartRecruiters Company"
+    type: "smartrecruiters"
+    url: "https://jobs.smartrecruiters.com/exampleco"
     enabled: false

@@ -39,7 +39,7 @@ def build_langchain_tools(tb: AgentToolbox) -> list:
 
     @tool
     async def search_jobs_tool(platforms: list[str] | None = None) -> str:
-        """Search and scrape fresher/internship AI & Python jobs across LinkedIn, Indeed, Naukri, Hirist, Wellfound, company watchlists, and web discovery."""
+        """Search and scrape fresher/internship AI & Python jobs across LinkedIn, Indeed, Naukri, Hirist, Wellfound, Instahyre, company watchlists (Greenhouse, Lever, Ashby, Workday, SmartRecruiters), and web discovery."""
         raw_jobs = await tb.scraper.search_all(platforms=platforms)
         return json.dumps(
             [{"company": j.company, "title": j.title, "location": j.location, "platform": j.platform, "url": j.url} for j in raw_jobs[:30]],

@@ -85,10 +85,17 @@ platforms:
     - "naukri"
     - "hirist"
     - "wellfound"
+    - "instahyre"
     - "company_watchlist"
     - "web_discovery"
   max_results_per_query: 12
   request_timeout_seconds: 25
+
+# Optional exact search URLs per portal; when set, they override the default
+# role/location URL construction in the scrapers.
+# portal_urls:
+#   instahyre:
+#     - "https://www.instahyre.com/python-jobs"
 
 search_queries:
   - "AI Engineer fresher internship remote"
